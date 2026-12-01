@@ -2,7 +2,15 @@ import { Component, computed, effect, inject, signal } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { Router } from "@angular/router";
 import { createListStore, getBranches, Permission } from "@trackwise/shared";
-import type { BranchDto, CustomerDto, FreightMode, QuotationStatus } from "@trackwise/shared/api";
+import {
+  Api,
+  getQuotationStatusCounts,
+  type BranchDto,
+  type CustomerDto,
+  type FreightMode,
+  type QuotationStatus,
+  type QuotationStatusCountDto,
+} from "@trackwise/shared/api";
 import { freightModeOptions } from "@trackwise/shared/api/enums";
 import { PermissionService } from "@trackwise/shared/services";
 import {
@@ -64,6 +72,8 @@ const DEFAULT_FILTERS: QuotationFilters = {
 })
 export class QuotationsListComponent {
   private readonly router = inject(Router);
+  private readonly api = inject(Api);
+  protected readonly statusCounts = signal<QuotationStatusCountDto[]>([]);
   protected readonly store = inject(QuotationsListStore);
   protected readonly branchesStore = inject(BranchesStore);
   protected readonly canManage = inject(PermissionService).hasPermission(
@@ -100,6 +110,11 @@ export class QuotationsListComponent {
     this.filterModel.set({ ...DEFAULT_FILTERS });
   }
 
+  private async loadStatusCounts(branchId?: string): Promise<void> {
+    const counts = await this.api.invoke(getQuotationStatusCounts, { BranchId: branchId });
+    this.statusCounts.set(counts);
+  }
+
   protected readonly branchOptions = computed(() => [
     { label: "All branches", value: ALL },
     ...this.branchesStore.data().map((b) => ({
@@ -127,6 +142,7 @@ export class QuotationsListComponent {
 
   constructor() {
     this.branchesStore.setFilters({ IsActive: true }, { reload: true });
+    void this.loadStatusCounts();
 
     let firstRun = true;
     effect((onCleanup) => {
