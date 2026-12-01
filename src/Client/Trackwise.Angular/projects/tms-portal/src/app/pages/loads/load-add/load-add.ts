@@ -48,9 +48,12 @@ export class LoadAddComponent {
       unNumber: formValue.unNumber ?? null,
     };
 
-    await this.api.invoke(createLoad, { body: command });
-    this.isLoading.set(false);
-    this.toastService.showSuccess("A new load has been created successfully");
-    this.router.navigateByUrl("/loads");
+    try {
+      await this.api.invoke(createLoad, { body: command });
+      this.toastService.showSuccess("A new load has been created successfully");
+      await this.router.navigateByUrl("/loads");
+    } finally {
+      this.isLoading.set(false);
+    }
   }
 }

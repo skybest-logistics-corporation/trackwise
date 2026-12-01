@@ -476,23 +476,21 @@
           [disabled]="isBusy()"
           (click)="openAcceptDialog()"
         />
-        @if (canApprove()) {
-          <ui-button
-            icon="x"
-            intent="danger"
-            appearance="outlined"
-            label="Reject"
-            [disabled]="isBusy()"
-            (click)="openRejectDialog()"
-          />
-          <ui-button
-            icon="clock"
-            appearance="text"
-            label="Expire"
-            [disabled]="isBusy()"
-            (click)="expire()"
-          />
-        }
+        <ui-button
+          icon="x"
+          intent="danger"
+          appearance="outlined"
+          label="Reject"
+          [disabled]="isBusy()"
+          (click)="openRejectDialog()"
+        />
+        <ui-button
+          icon="clock"
+          appearance="text"
+          label="Expire"
+          [disabled]="isBusy()"
+          (click)="expire()"
+        />
       }
 
       @if (q.status === "accepted") {

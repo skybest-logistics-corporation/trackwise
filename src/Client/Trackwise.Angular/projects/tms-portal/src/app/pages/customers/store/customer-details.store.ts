@@ -12,6 +12,8 @@ import {
   type InvoiceDto,
   type LoadDto,
 } from "@trackwise/shared/api";
+import { Permission } from "@trackwise/shared/models/permissions";
+import { PermissionService } from "@/core/auth";
 
 interface CustomerDetailsState {
   customerId: string | null;
@@ -54,7 +56,7 @@ export const CustomerDetailsStore = signalStore(
       portalUsersCount,
     };
   }),
-  withMethods((store, api = inject(Api)) => ({
+  withMethods((store, api = inject(Api), permissions = inject(PermissionService)) => ({
     reset() {
       patchState(store, initialState);
     },
@@ -63,26 +65,40 @@ export const CustomerDetailsStore = signalStore(
       patchState(store, { customerId, isLoading: true, error: null });
 
       try {
-        const [customer, invoicesResponse, loadsResponse, portalUsers] = await Promise.all([
-          api.invoke(getCustomerById, { id: customerId }),
-          api.invoke(getInvoices, {
-            CustomerId: customerId,
-            PageSize: 10,
-            OrderBy: "-DueDate",
-          }),
-          api.invoke(getLoads, {
-            CustomerId: customerId,
-            PageSize: 10,
-            OrderBy: "-DeliveryDate",
-          }),
-          api.invoke(getCustomerUsersByCustomer, { customerId }),
-        ]);
+        const canViewInvoices = permissions.hasPermission(Permission.Invoice.View);
+        const canViewLoads = permissions.hasPermission(Permission.Load.View);
+
+        const [customerResult, invoicesResult, loadsResult, portalUsersResult] =
+          await Promise.allSettled([
+            api.invoke(getCustomerById, { id: customerId }),
+            canViewInvoices
+              ? api.invoke(getInvoices, {
+                  CustomerId: customerId,
+                  PageSize: 10,
+                  OrderBy: "-DueDate",
+                })
+              : Promise.resolve(null),
+            canViewLoads
+              ? api.invoke(getLoads, {
+                  CustomerId: customerId,
+                  PageSize: 10,
+                  OrderBy: "-DeliveryDate",
+                })
+              : Promise.resolve(null),
+            api.invoke(getCustomerUsersByCustomer, { customerId }),
+          ]);
+
+        if (customerResult.status === "rejected") {
+          throw customerResult.reason;
+        }
 
         patchState(store, {
-          customer,
-          invoices: invoicesResponse?.items ?? [],
-          loads: loadsResponse?.items ?? [],
-          portalUsers: portalUsers ?? [],
+          customer: customerResult.value,
+          invoices:
+            invoicesResult.status === "fulfilled" ? (invoicesResult.value?.items ?? []) : [],
+          loads: loadsResult.status === "fulfilled" ? (loadsResult.value?.items ?? []) : [],
+          portalUsers:
+            portalUsersResult.status === "fulfilled" ? (portalUsersResult.value ?? []) : [],
           isLoading: false,
         });
       } catch (error) {
@@ -108,7 +124,7 @@ export const CustomerDetailsStore = signalStore(
 
     async refreshInvoices() {
       const customerId = store.customerId();
-      if (!customerId) return;
+      if (!customerId || !permissions.hasPermission(Permission.Invoice.View)) return;
 
       try {
         const invoicesResponse = await api.invoke(getInvoices, {
@@ -124,7 +140,7 @@ export const CustomerDetailsStore = signalStore(
 
     async refreshLoads() {
       const customerId = store.customerId();
-      if (!customerId) return;
+      if (!customerId || !permissions.hasPermission(Permission.Load.View)) return;
 
       try {
         const loadsResponse = await api.invoke(getLoads, {

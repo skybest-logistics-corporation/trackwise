@@ -27642,6 +27642,77 @@
         }
       }
     },
+    "/reports/rate-offers": {
+      "get": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "GetRateOffersReport",
+        "parameters": [
+          {
+            "name": "StartDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "EndDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "OrderBy",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateOffersReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/roles/app": {
       "get": {
         "tags": [
@@ -40143,6 +40214,64 @@
         },
         "additionalProperties": false
       },
+      "ClientRateOfferConversionDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "inquiryCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sentToClientCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "acceptedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "convertedToBookingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lostOpportunityCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expiredCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "conversionRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageProposalRounds": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalOfferedAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "acceptedOfferedAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "acceptedMarginPercent": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "CloseNegotiationCommand": {
         "type": "object",
         "properties": {
@@ -41144,6 +41273,36 @@
           "reason": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CostingMarginSummaryDto": {
+        "type": "object",
+        "properties": {
+          "outcomeGroup": {
+            "type": "string",
+            "nullable": true
+          },
+          "offerCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCostingAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalOfferedAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalDifferenceAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "marginPercentage": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false
@@ -46664,6 +46823,48 @@
           "trucking"
         ],
         "type": "string"
+      },
+      "FreightModeConversionDto": {
+        "type": "object",
+        "properties": {
+          "freightMode": {
+            "type": "string",
+            "nullable": true
+          },
+          "inquiryCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sentToClientCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "acceptedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lostOpportunityCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "conversionRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalCostingAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalOfferedAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageMarginPercent": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
       },
       "FuelAdjustmentMethod": {
         "enum": [
@@ -52591,6 +52792,44 @@
         },
         "additionalProperties": false
       },
+      "ProposalRoundBreakdownDto": {
+        "type": "object",
+        "properties": {
+          "proposalRound": {
+            "type": "string",
+            "nullable": true
+          },
+          "inquiryCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "acceptedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lostOpportunityCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expiredCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "conversionRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageDaysToDecision": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalOfferedAmount": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "ProposedColdChainTripDto": {
         "type": "object",
         "properties": {
@@ -53851,6 +54090,219 @@
           "closed"
         ],
         "type": "string"
+      },
+      "RateOfferPipelineStageDto": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCostingAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalOfferedAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalMarginAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "percentage": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RateOfferRejectionLogDto": {
+        "type": "object",
+        "properties": {
+          "quotationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "referenceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "freightMode": {
+            "type": "string",
+            "nullable": true
+          },
+          "proposalRound": {
+            "type": "string",
+            "nullable": true
+          },
+          "stage": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "costingAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "offeredAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "marginPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "rejectedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RateOffersReportDto": {
+        "type": "object",
+        "properties": {
+          "totalInquiries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalProposalVersions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sentToClientCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "acceptedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "convertedToBookingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clientDeclinedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "internalRejectedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expiredCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "salesConversionRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "lostOpportunityRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookingConversionRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageProposalRounds": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageDaysToDecision": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAcceptedOfferedAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAcceptedCostingAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAcceptedMarginAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageAcceptedMarginPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalLostOfferedAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageLostMarginPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "pipelineBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateOfferPipelineStageDto"
+            },
+            "nullable": true
+          },
+          "proposalRoundsBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalRoundBreakdownDto"
+            },
+            "nullable": true
+          },
+          "freightModeBreakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreightModeConversionDto"
+            },
+            "nullable": true
+          },
+          "costingMarginComparison": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostingMarginSummaryDto"
+            },
+            "nullable": true
+          },
+          "clientConversions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientRateOfferConversionDto"
+            },
+            "nullable": true
+          },
+          "lostOpportunities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RateOfferRejectionLogDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "ReasoningEffort": {
         "enum": [
