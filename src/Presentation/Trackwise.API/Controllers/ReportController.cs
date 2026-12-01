@@ -109,4 +109,17 @@ public class ReportController(IMediator mediator) : ControllerBase
         var result = await mediator.Send(request);
         return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromResult(result));
     }
+
+    /// <summary>
+    /// Get rate offers and sales conversion report aligned with Monday operations
+    /// </summary>
+    [HttpGet("rate-offers", Name = "GetRateOffersReport")]
+    [ProducesResponseType(typeof(RateOffersReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [Authorize(Policy = Permission.Stat.View)]
+    public async Task<IActionResult> GetRateOffersReport([FromQuery] RateOffersReportQuery request)
+    {
+        var result = await mediator.Send(request);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromResult(result));
+    }
 }

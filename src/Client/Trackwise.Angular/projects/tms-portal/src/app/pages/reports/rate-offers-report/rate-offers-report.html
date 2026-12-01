@@ -1,0 +1,331 @@
+<ui-page-header
+  title="Rate Offer & Sales Conversion"
+  subtitle="Monday operations summary: proposal rounds (1st/2nd/3rd), sales conversion, costing vs. offered rate margins, and lost opportunities"
+>
+  <ui-date-range-picker (datesChange)="onDateRangeChange($event)" />
+</ui-page-header>
+
+@if (isLoading()) {
+  <ui-grid container>
+    @for (item of [1, 2, 3, 4]; track item) {
+      <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-6">
+        <ui-skeleton height="120px" />
+      </ui-grid>
+    }
+  </ui-grid>
+} @else {
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="file-text"
+        label="Rate Offer Inquiries"
+        [value]="
+          ((data()?.totalInquiries || 0 | number) ?? '0') +
+          ' (' +
+          ((data()?.sentToClientCount || 0 | number) ?? '0') +
+          ' sent)'
+        "
+        color="blue"
+      />
+    </ui-grid>
+
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="shield-check"
+        label="Sales Conversion Rate"
+        [value]="(data()?.salesConversionRate || 0 | number: '1.1-1') + '%'"
+        color="green"
+      />
+    </ui-grid>
+
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="circle-x"
+        label="Lost Opportunity Rate"
+        [value]="(data()?.lostOpportunityRate || 0 | number: '1.1-1') + '%'"
+        color="orange"
+      />
+    </ui-grid>
+
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="philippine-peso"
+        label="Accepted Offered Rates"
+        [value]="(data()?.totalAcceptedOfferedAmount || 0 | currencyFormat) ?? '0'"
+        color="green"
+      />
+    </ui-grid>
+  </ui-grid>
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="calendar"
+        label="Converted to Booking"
+        [value]="
+          ((data()?.convertedToBookingCount || 0 | number) ?? '0') +
+          ' (' +
+          (data()?.bookingConversionRate || 0 | number: '1.1-1') +
+          '%)'
+        "
+        color="blue"
+      />
+    </ui-grid>
+
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="refresh-cw"
+        label="Avg. Proposal Rounds"
+        [value]="(data()?.averageProposalRounds || 0 | number: '1.1-1') + ' rounds'"
+        color="blue"
+      />
+    </ui-grid>
+
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="trending-up"
+        label="Realized Margin (Won)"
+        [value]="(data()?.averageAcceptedMarginPercent || 0 | number: '1.1-1') + '%'"
+        color="green"
+      />
+    </ui-grid>
+
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="clock"
+        label="Avg. Client Decision Time"
+        [value]="(data()?.averageDaysToDecision || 0 | number: '1.1-1') + ' days'"
+        color="orange"
+      />
+    </ui-grid>
+  </ui-grid>
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="Rate Offer Pipeline" icon="chart-pie" iconColor="blue">
+        <ui-chart
+          type="pie"
+          [data]="pipelineChartData()"
+          [options]="pieOptions"
+          style="height: 300px"
+        />
+      </ui-dashboard-card>
+    </ui-grid>
+
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card
+        title="Outcomes by Proposal Round (1st / 2nd / 3rd+)"
+        icon="chart-column"
+        iconColor="blue"
+      >
+        <ui-chart
+          type="bar"
+          [data]="proposalRoundsChartData()"
+          [options]="barOptions"
+          style="height: 300px"
+        />
+      </ui-dashboard-card>
+    </ui-grid>
+  </ui-grid>
+
+  <div class="mb-6">
+    <ui-dashboard-card
+      title="Costing vs. Offered Rate Margin Comparison"
+      icon="philippine-peso"
+      iconColor="blue"
+    >
+      <ui-data-table [value]="data()?.costingMarginComparison || []" [paginator]="false">
+        <ng-template #header>
+          <tr>
+            <th>Outcome Group</th>
+            <th>Rate Offers</th>
+            <th>Total Costing (Buying)</th>
+            <th>Total Offered Rate (Selling)</th>
+            <th>Difference (Net Margin)</th>
+            <th>Margin %</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>
+              <ui-badge [value]="row.outcomeGroup" [severity]="stageSeverity(row.outcomeGroup)" />
+            </td>
+            <td>{{ row.offerCount | number }}</td>
+            <td>{{ row.totalCostingAmount | currencyFormat }}</td>
+            <td>{{ row.totalOfferedAmount | currencyFormat }}</td>
+            <td>{{ row.totalDifferenceAmount | currencyFormat }}</td>
+            <td>{{ row.marginPercentage | number: "1.1-1" }}%</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="Pipeline Stage Breakdown" icon="table" iconColor="blue">
+        <ui-data-table [value]="data()?.pipelineBreakdown || []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Stage</th>
+              <th>Offers</th>
+              <th>Costing</th>
+              <th>Offered Rate</th>
+              <th>Share</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-item>
+            <tr>
+              <td>
+                <ui-badge [value]="item.stage" [severity]="stageSeverity(item.stage)" />
+              </td>
+              <td>{{ item.count | number }}</td>
+              <td>{{ item.totalCostingAmount | currencyFormat }}</td>
+              <td>{{ item.totalOfferedAmount | currencyFormat }}</td>
+              <td>{{ item.percentage | number: "1.1-1" }}%</td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+      </ui-dashboard-card>
+    </ui-grid>
+
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card
+        title="Negotiation Rounds (1st / 2nd / 3rd+ Proposal)"
+        icon="refresh-cw"
+        iconColor="blue"
+      >
+        <ui-data-table [value]="data()?.proposalRoundsBreakdown || []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Proposal Round</th>
+              <th>Inquiries</th>
+              <th>Accepted</th>
+              <th>Lost / Declined</th>
+              <th>Expired</th>
+              <th>Conversion %</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-round>
+            <tr>
+              <td>
+                <ui-typography variant="body" class="font-medium">
+                  {{ round.proposalRound }}
+                </ui-typography>
+              </td>
+              <td>{{ round.inquiryCount | number }}</td>
+              <td>{{ round.acceptedCount | number }}</td>
+              <td>{{ round.lostOpportunityCount | number }}</td>
+              <td>{{ round.expiredCount | number }}</td>
+              <td>
+                <ui-badge
+                  [value]="(round.conversionRate | number: '1.1-1') + '%'"
+                  [severity]="conversionSeverity(round.conversionRate)"
+                />
+              </td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+      </ui-dashboard-card>
+    </ui-grid>
+  </ui-grid>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Per-Client Sales Conversion" icon="users" iconColor="blue">
+      <ui-data-table [value]="data()?.clientConversions || []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Client</th>
+            <th>Inquiries</th>
+            <th>Sent</th>
+            <th>Accepted</th>
+            <th>Bookings</th>
+            <th>Lost Opp.</th>
+            <th>Expired</th>
+            <th>Avg. Rounds</th>
+            <th>Conversion %</th>
+            <th>Accepted Offered Rate</th>
+            <th>Margin %</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-client>
+          <tr>
+            <td>
+              <ui-typography variant="body" class="font-medium">
+                {{ client.customerName }}
+              </ui-typography>
+            </td>
+            <td>{{ client.inquiryCount | number }}</td>
+            <td>{{ client.sentToClientCount | number }}</td>
+            <td>{{ client.acceptedCount | number }}</td>
+            <td>{{ client.convertedToBookingCount | number }}</td>
+            <td>{{ client.lostOpportunityCount | number }}</td>
+            <td>{{ client.expiredCount | number }}</td>
+            <td>{{ client.averageProposalRounds | number: "1.1-1" }}</td>
+            <td>
+              <ui-badge
+                [value]="(client.conversionRate | number: '1.1-1') + '%'"
+                [severity]="conversionSeverity(client.conversionRate)"
+              />
+            </td>
+            <td>{{ client.acceptedOfferedAmount | currencyFormat }}</td>
+            <td>{{ client.acceptedMarginPercent | number: "1.1-1" }}%</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <div class="mb-6">
+    <ui-dashboard-card
+      title="Lost Opportunities, Expired Offers & Costing Rejections"
+      icon="circle-x"
+      iconColor="blue"
+    >
+      <ui-data-table [value]="data()?.lostOpportunities || []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Reference</th>
+            <th>Client</th>
+            <th>Mode</th>
+            <th>Round</th>
+            <th>Outcome</th>
+            <th>Offered Rate</th>
+            <th>Margin %</th>
+            <th>By / Date</th>
+            <th>Reason</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-item>
+          <tr>
+            <td>
+              <a
+                [routerLink]="['/quotations', item.quotationId]"
+                class="text-primary font-mono hover:underline"
+              >
+                {{ item.referenceNumber }}
+              </a>
+            </td>
+            <td>{{ item.customerName }}</td>
+            <td>{{ item.freightMode }}</td>
+            <td>{{ item.proposalRound }}</td>
+            <td>
+              <ui-badge [value]="item.stage" [severity]="stageSeverity(item.stage)" />
+            </td>
+            <td>{{ item.offeredAmount | currencyFormat: item.currency }}</td>
+            <td>{{ item.marginPercent | number: "1.1-1" }}%</td>
+            <td>
+              {{ item.rejectedBy || "—" }}
+              @if (item.occurredAt) {
+                <span class="text-muted-foreground block text-xs">
+                  {{ item.occurredAt | date: "mediumDate" }}
+                </span>
+              }
+            </td>
+            <td>{{ item.reason || "—" }}</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+}

@@ -73,6 +73,8 @@ services:
       Jwt__RequireHttpsMetadata: "false"
     ports:
       - "127.0.0.1:${API_PORT:-7000}:${API_PORT:-7000}"
+    volumes:
+      - ./uploads:/app/wwwroot/uploads
     depends_on:
       identity-server:
         condition: service_started
