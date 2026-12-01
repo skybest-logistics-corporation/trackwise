@@ -5,6 +5,19 @@
     addTooltip="Add a new quotation"
   />
 
+  @if (statusCounts().length > 0) {
+    <ui-card>
+      <ui-stack direction="row" gap="4" class="flex-wrap">
+        @for (s of statusCounts(); track s.status) {
+          <ui-typography variant="body-sm">
+            {{ s.status }}:
+            <strong>{{ s.count }}</strong>
+          </ui-typography>
+        }
+      </ui-stack>
+    </ui-card>
+  }
+
   <!-- Filter Panel -->
   <ui-card class="mb-4">
     <ui-stack direction="row" align="center" justify="between" class="mb-4">

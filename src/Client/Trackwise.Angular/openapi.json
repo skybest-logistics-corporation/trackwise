@@ -25487,6 +25487,49 @@
         }
       }
     },
+    "/quotations/status-counts": {
+      "get": {
+        "tags": [
+          "Quotation"
+        ],
+        "operationId": "GetQuotationStatusCounts",
+        "parameters": [
+          {
+            "name": "BranchId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuotationStatusCountDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quotations/{id}/revisions": {
       "post": {
         "tags": [
@@ -53619,6 +53662,19 @@
           "auto_declined"
         ],
         "type": "string"
+      },
+      "QuotationStatusCountDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/QuotationStatus"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
       },
       "QuotationSummaryDto": {
         "type": "object",
