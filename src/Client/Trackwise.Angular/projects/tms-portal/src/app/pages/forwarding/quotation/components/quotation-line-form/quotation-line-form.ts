@@ -142,7 +142,7 @@ export class QuotationLineForm {
         return;
       }
 
-      void this.loadData(quotation);
+      void this.loadData();
     });
   }
 
@@ -342,7 +342,7 @@ export class QuotationLineForm {
 
   // --- Data loading ------------------------------------------------------
 
-  private async loadData(quotation: QuotationDto): Promise<void> {
+  private async loadData(): Promise<void> {
     const [tariffsResult, chargeCodes] = await Promise.all([
       this.api.invoke(getTariffs, {
         Direction: "sell",

@@ -29,7 +29,6 @@ import {
   type TruckType,
 } from "@trackwise/shared/api/generated";
 import {
-  Alert,
   Grid,
   Icon,
   Spinner,

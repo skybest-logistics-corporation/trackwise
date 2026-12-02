@@ -60,8 +60,6 @@ interface TimelineMeta {
   color: IconColor;
 }
 
-const LANE_FREIGHT_MODES: readonly FreightMode[] = ["reefer", "trucking"];
-
 @Component({
   selector: "app-quotation-details",
   templateUrl: "./quotation-details.html",
