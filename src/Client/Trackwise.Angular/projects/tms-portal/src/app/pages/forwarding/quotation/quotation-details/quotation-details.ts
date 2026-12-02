@@ -19,7 +19,6 @@ import {
   submitQuotation,
   updateQuotationLine,
   type ConvertQuotationToBookingRequest,
-  type FreightMode,
   type QuotationDto,
   type QuotationEventType,
   type QuotationLineDto,
