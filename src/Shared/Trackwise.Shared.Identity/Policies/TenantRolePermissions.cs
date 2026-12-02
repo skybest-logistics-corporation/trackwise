@@ -187,6 +187,7 @@ public static class TenantRolePermissions
         list.Add(Permission.Workfile.ForwardBilling);
         list.Add(Permission.Quotation.View);
         list.Add(Permission.Tariff.View);
+        list.Add(Permission.ChargeCode.View);
         list.Add(Permission.Truck.View);
         list.Add(Permission.Driver.View);
         list.Add(Permission.Maintenance.View);
@@ -224,6 +225,7 @@ public static class TenantRolePermissions
         list.Add(Permission.Workfile.ForwardBilling);
         list.Add(Permission.Quotation.View);
         list.Add(Permission.Tariff.View);
+        list.Add(Permission.ChargeCode.View);
         list.Add(Permission.Load.View);
         list.Add(Permission.Dispatch.View);
         list.Add(Permission.BusinessPartner.View);
@@ -258,6 +260,7 @@ public static class TenantRolePermissions
         list.Add(Permission.Shipment.Manage);
         list.Add(Permission.Quotation.View);
         list.Add(Permission.Tariff.View);
+        list.Add(Permission.ChargeCode.View);
         list.Add(Permission.Truck.View);
         list.Add(Permission.Driver.View);
         list.Add(Permission.Dvir.View);
@@ -316,6 +319,7 @@ public static class TenantRolePermissions
         list.AddRange(All(nameof(Permission.Customer)));
         list.AddRange(All(nameof(Permission.Quotation)));
         list.Add(Permission.Tariff.View);
+        list.Add(Permission.ChargeCode.View);
         list.Add(Permission.Booking.View);
         list.Add(Permission.Workfile.View);
         list.Add(Permission.Load.View);

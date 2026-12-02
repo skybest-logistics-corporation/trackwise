@@ -77,91 +77,96 @@ export class LoadEditComponent implements OnInit {
 
   protected async deleteLoad(): Promise<void> {
     this.isLoading.set(true);
-    await this.api.invoke(deleteLoad, { id: this.id()! });
-    this.toastService.showSuccess("A load has been deleted successfully");
-    this.router.navigateByUrl("/loads");
-
-    this.isLoading.set(false);
+    try {
+      await this.api.invoke(deleteLoad, { id: this.id()! });
+      this.toastService.showSuccess("A load has been deleted successfully");
+      await this.router.navigateByUrl("/loads");
+    } finally {
+      this.isLoading.set(false);
+    }
   }
 
   private async fetchLoad(loadId: string): Promise<void> {
     this.isLoading.set(true);
 
-    const load = await this.api.invoke(getLoadById, { id: loadId });
-    if (!load) {
-      return;
+    try {
+      const load = await this.api.invoke(getLoadById, { id: loadId });
+      if (!load) {
+        return;
+      }
+
+      this.initialData.set({
+        name: load.name ?? undefined,
+        type: load.type,
+        source: load.source ?? "manual",
+        customer: load.customer,
+        originAddress: load.originAddress,
+        originLocation: load.originLocation,
+        destinationAddress: load.destinationAddress,
+        destinationLocation: load.destinationLocation,
+        deliveryCost: load.deliveryCost,
+        distance: Converters.metersTo(load.distance ?? 0, "mi"),
+        status: load.status,
+        assignedDispatcherId: load.assignedDispatcherId ?? undefined,
+        assignedDispatcherName: load.assignedDispatcherName ?? undefined,
+        assignedTruckId: load.assignedTruckId ?? undefined,
+        requestedPickupDate: load.requestedPickupDate ?? null,
+        requestedDeliveryDate: load.requestedDeliveryDate ?? null,
+        notes: load.notes ?? null,
+        commodity: load.commodity ?? null,
+        plannedBoxes: load.plannedBoxes ?? null,
+        plannedBags: load.plannedBags ?? null,
+        originSiteId: load.originSiteId ?? null,
+        destinationSiteId: load.destinationSiteId ?? null,
+        // Pass minimal DTOs for the autocompletes; the form picks up the IDs at submit
+        container: load.containerId
+          ? {
+              id: load.containerId,
+              number: load.containerNumber ?? null,
+              containerTypeCode: load.containerTypeCode,
+            }
+          : null,
+        originTerminal: load.originTerminalId
+          ? {
+              id: load.originTerminalId,
+              name: load.originTerminalName ?? null,
+              code: load.originTerminalCode ?? null,
+              countryCode: null,
+              address: {
+                streetAddress: "",
+                subdivision: null,
+                barangay: null,
+                cityOrMunicipality: "",
+                province: "",
+                region: "",
+                zipcode: "",
+                country: "PH",
+              },
+            }
+          : null,
+        destinationTerminal: load.destinationTerminalId
+          ? {
+              id: load.destinationTerminalId,
+              name: load.destinationTerminalName ?? null,
+              code: load.destinationTerminalCode ?? null,
+              countryCode: null,
+              address: {
+                streetAddress: "",
+                subdivision: null,
+                barangay: null,
+                cityOrMunicipality: "",
+                province: "",
+                region: "",
+                zipcode: "",
+                country: "PH",
+              },
+            }
+          : null,
+      });
+
+      this.loadNumber.set(load.number ?? 0);
+    } finally {
+      this.isLoading.set(false);
     }
-
-    this.initialData.set({
-      name: load.name ?? undefined,
-      type: load.type,
-      source: load.source ?? "manual",
-      customer: load.customer,
-      originAddress: load.originAddress,
-      originLocation: load.originLocation,
-      destinationAddress: load.destinationAddress,
-      destinationLocation: load.destinationLocation,
-      deliveryCost: load.deliveryCost,
-      distance: Converters.metersTo(load.distance ?? 0, "mi"),
-      status: load.status,
-      assignedDispatcherId: load.assignedDispatcherId ?? undefined,
-      assignedDispatcherName: load.assignedDispatcherName ?? undefined,
-      assignedTruckId: load.assignedTruckId ?? undefined,
-      requestedPickupDate: load.requestedPickupDate ?? null,
-      requestedDeliveryDate: load.requestedDeliveryDate ?? null,
-      notes: load.notes ?? null,
-      commodity: load.commodity ?? null,
-      plannedBoxes: load.plannedBoxes ?? null,
-      plannedBags: load.plannedBags ?? null,
-      originSiteId: load.originSiteId ?? null,
-      destinationSiteId: load.destinationSiteId ?? null,
-      // Pass minimal DTOs for the autocompletes; the form picks up the IDs at submit
-      container: load.containerId
-        ? {
-            id: load.containerId,
-            number: load.containerNumber ?? null,
-            containerTypeCode: load.containerTypeCode,
-          }
-        : null,
-      originTerminal: load.originTerminalId
-        ? {
-            id: load.originTerminalId,
-            name: load.originTerminalName ?? null,
-            code: load.originTerminalCode ?? null,
-            countryCode: null,
-            address: {
-              streetAddress: "",
-              subdivision: null,
-              barangay: null,
-              cityOrMunicipality: "",
-              province: "",
-              region: "",
-              zipcode: "",
-              country: "PH",
-            },
-          }
-        : null,
-      destinationTerminal: load.destinationTerminalId
-        ? {
-            id: load.destinationTerminalId,
-            name: load.destinationTerminalName ?? null,
-            code: load.destinationTerminalCode ?? null,
-            countryCode: null,
-            address: {
-              streetAddress: "",
-              subdivision: null,
-              barangay: null,
-              cityOrMunicipality: "",
-              province: "",
-              region: "",
-              zipcode: "",
-              country: "PH",
-            },
-          }
-        : null,
-    });
-
-    this.loadNumber.set(load.number ?? 0);
-    this.isLoading.set(false);
   }
 }

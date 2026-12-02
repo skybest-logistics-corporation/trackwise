@@ -151,8 +151,8 @@ internal class QuotationSeeder(ILogger<QuotationSeeder> logger) : SeederBase(log
             Line(SeedCodes.OceanFreight40, OperationalServiceType.LineHaul, 2, MarkupType.Percentage, 15m),
             Line(SeedCodes.Baf, OperationalServiceType.BunkerAdjustmentFactor, 2, MarkupType.Percentage, 15m),
             Line(SeedCodes.ThcDestination, OperationalServiceType.TerminalHandlingDestination, 2, MarkupType.Percentage, 15m),
-            Line(SeedCodes.DocImport, OperationalServiceType.Standard, 1, MarkupType.Flat, 10m),
-            Line(SeedCodes.DeliveryOrder, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m),
+            Line(SeedCodes.DocImport, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 10m),
+            Line(SeedCodes.DeliveryOrder, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m),
             Line(SeedCodes.CustomsImport, OperationalServiceType.CustomsClearanceImport, 1, MarkupType.Percentage, 20m),
             Line(SeedCodes.Insurance, OperationalServiceType.Standard, 1, MarkupType.Percentage, 10m, "0.15% of CIF, min $25"));
 
@@ -185,9 +185,9 @@ internal class QuotationSeeder(ILogger<QuotationSeeder> logger) : SeederBase(log
             Line(SeedCodes.OceanFreight40, OperationalServiceType.LineHaul, 1, MarkupType.Percentage, 15m),
             Line(SeedCodes.Baf, OperationalServiceType.BunkerAdjustmentFactor, 1, MarkupType.Percentage, 15m),
             Line(SeedCodes.ThcDestination, OperationalServiceType.TerminalHandlingDestination, 1, MarkupType.Percentage, 15m),
-            Line(SeedCodes.DocImport, OperationalServiceType.Standard, 1, MarkupType.Flat, 10m),
+            Line(SeedCodes.DocImport, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 10m),
             Line(SeedCodes.CustomsImport, OperationalServiceType.CustomsClearanceImport, 1, MarkupType.Percentage, 20m),
-            Line(SeedCodes.Demurrage, OperationalServiceType.DemurrageDetention, 10, MarkupType.Flat, 0m, "Estimate: 10 days dwell (7 free)"));
+            Line(SeedCodes.Demurrage, OperationalServiceType.DemurrageDetention, 10, MarkupType.FixedAmount, 0m, "Estimate: 10 days dwell (7 free)"));
 
         secondImportQuotation.Approve("Seed Data");
         await Save(secondImportQuotation);
@@ -221,8 +221,8 @@ internal class QuotationSeeder(ILogger<QuotationSeeder> logger) : SeederBase(log
             Line(SeedCodes.AirSecurity, OperationalServiceType.Standard, chargeableKg, MarkupType.Percentage, 8m),
             Line(SeedCodes.ThcOrigin, OperationalServiceType.TerminalHandlingOrigin, chargeableKg, MarkupType.Percentage, 10m),
             Line(SeedCodes.CustomsExport, OperationalServiceType.CustomsClearanceExport, 1, MarkupType.Percentage, 20m),
-            Line(SeedCodes.AwbFee, OperationalServiceType.Standard, 1, MarkupType.Flat, 5m),
-            Line(SeedCodes.Insurance, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "0.20% of CIF, min $25"));
+            Line(SeedCodes.AwbFee, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 5m),
+            Line(SeedCodes.Insurance, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "0.20% of CIF, min $25"));
 
         exportQuotation.Approve("Seed Data");
         exportQuotation.Issue(TimeSpan.FromDays(14), "System"); // resolves CIF base from cargo value, then snapshots prices
@@ -250,13 +250,13 @@ internal class QuotationSeeder(ILogger<QuotationSeeder> logger) : SeederBase(log
             podId: Port("USLGB", 1));
 
         AddLines(triangularQuotation, tariffs.TriangularSea,
-            Line(SeedCodes.TriFreight, OperationalServiceType.LineHaul, 1, MarkupType.Flat, 120m),
+            Line(SeedCodes.TriFreight, OperationalServiceType.LineHaul, 1, MarkupType.FixedAmount, 120m),
             Line(SeedCodes.Baf, OperationalServiceType.BunkerAdjustmentFactor, 1, MarkupType.Percentage, 0m),
             Line(SeedCodes.TriThcOrigin, OperationalServiceType.TerminalHandlingOrigin, 1, MarkupType.Percentage, 10m),
             Line(SeedCodes.TriHandling, OperationalServiceType.Standard, 1, MarkupType.Percentage, 0m),
-            Line(SeedCodes.BlSwitch, OperationalServiceType.Standard, 1, MarkupType.Flat, 25m),
-            Line(SeedCodes.IsfFiling, OperationalServiceType.SecurityFilingISF, 1, MarkupType.Flat, 15m),
-            Line(SeedCodes.TriDiscount, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "Volume incentive"));
+            Line(SeedCodes.BlSwitch, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 25m),
+            Line(SeedCodes.IsfFiling, OperationalServiceType.SecurityFilingISF, 1, MarkupType.FixedAmount, 15m),
+            Line(SeedCodes.TriDiscount, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "Volume incentive"));
 
         triangularQuotation.Approve("Seed Data");
         triangularQuotation.Issue(TimeSpan.FromDays(14), "System");
@@ -350,8 +350,8 @@ internal class QuotationSeeder(ILogger<QuotationSeeder> logger) : SeederBase(log
 
         AddLines(rejectedQuotation, tariffs.DomesticTrucking,
             Line(SeedCodes.TrkLinehaul, OperationalServiceType.LineHaul, 1, MarkupType.Percentage, 12m),
-            Line(SeedCodes.TrkFuel, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "8% of linehaul"),
-            Line(SeedCodes.TrkToll, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "Pass-through"));
+            Line(SeedCodes.TrkFuel, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "8% of linehaul"),
+            Line(SeedCodes.TrkToll, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "Pass-through"));
 
         rejectedQuotation.Reject("Seed Data", "Rate card expired - resubmit with current tariff.");
         await Save(rejectedQuotation);
@@ -379,11 +379,11 @@ internal class QuotationSeeder(ILogger<QuotationSeeder> logger) : SeederBase(log
 
         AddLines(draftQuotation, tariffs.DomesticTrucking,
             Line(SeedCodes.TrkLinehaul, OperationalServiceType.LineHaul, 1, MarkupType.Percentage, 12m),
-            Line(SeedCodes.TrkFuel, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "8% of linehaul"),
-            Line(SeedCodes.TrkToll, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "Pass-through"),
+            Line(SeedCodes.TrkFuel, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "8% of linehaul"),
+            Line(SeedCodes.TrkToll, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "Pass-through"),
             Line(SeedCodes.TrkDrop, OperationalServiceType.Standard, 2, MarkupType.Percentage, 10m, "2 additional drops"),
             Line(SeedCodes.TrkLiftgate, OperationalServiceType.LiftgatePickupDelivery, 1, MarkupType.Percentage, 10m),
-            Line(SeedCodes.TrkDiscount, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "Contract rebate"));
+            Line(SeedCodes.TrkDiscount, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "Contract rebate"));
 
         await Save(draftQuotation); // stays Draft
 
@@ -411,8 +411,8 @@ internal class QuotationSeeder(ILogger<QuotationSeeder> logger) : SeederBase(log
 
         AddLines(cancelledLaneQuotation, tariffs.DomesticTrucking,
             Line(SeedCodes.TrkLinehaul, OperationalServiceType.LineHaul, 1, MarkupType.Percentage, 12m),
-            Line(SeedCodes.TrkFuel, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "8% of linehaul"),
-            Line(SeedCodes.TrkToll, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m, "Pass-through"),
+            Line(SeedCodes.TrkFuel, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "8% of linehaul"),
+            Line(SeedCodes.TrkToll, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m, "Pass-through"),
             Line(SeedCodes.TrkDrop, OperationalServiceType.Standard, 1, MarkupType.Percentage, 10m, "1 additional drop"));
 
         cancelledLaneQuotation.Approve("Seed Data");
@@ -474,6 +474,6 @@ internal class QuotationSeeder(ILogger<QuotationSeeder> logger) : SeederBase(log
             Line(SeedCodes.ReefPti, OperationalServiceType.PreCoolingAndPTI, 1, MarkupType.Percentage, markup, "Pre-Cooling and PTI Inspection"),
             Line(SeedCodes.ReefTelematics, OperationalServiceType.ContinuousTelematics, 1, MarkupType.Percentage, markup, "GDP Telemetry Fee"),
             Line(SeedCodes.ReefGenset, OperationalServiceType.GensetFuel, 10, MarkupType.Percentage, 10m, "~10 running hours"),
-            Line(SeedCodes.ReefPlugin, OperationalServiceType.ColdStoragePlugin, 2, MarkupType.Flat, 0m, "2 days plug-in at DC (1 free)"),
-            Line(SeedCodes.TrkToll, OperationalServiceType.Standard, 1, MarkupType.Flat, 0m));
+            Line(SeedCodes.ReefPlugin, OperationalServiceType.ColdStoragePlugin, 2, MarkupType.FixedAmount, 0m, "2 days plug-in at DC (1 free)"),
+            Line(SeedCodes.TrkToll, OperationalServiceType.Standard, 1, MarkupType.FixedAmount, 0m));
 }

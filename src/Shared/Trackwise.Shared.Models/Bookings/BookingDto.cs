@@ -39,6 +39,13 @@ public class BookingDto
     public Guid? PolId { get; set; }
     public TerminalSummaryDto? Pol { get; set; }
     public Guid? PodId { get; set; }
+    /// <summary>Which legs this booking covers. Always DoorToDoor for Road.</summary>
+    public ServiceScope ServiceScope { get; set; }
+
+    public Guid? PickupLocationId { get; set; }
+    public LocationDto? PickupLocation { get; set; }
+    public Guid? DeliveryLocationId { get; set; }
+    public LocationDto? DeliveryLocation { get; set; }
     public TerminalSummaryDto? Pod { get; set; }
     public DateTimeOffset? RequestedPickupStart { get; set; }
     public DateTimeOffset? RequestedDeliveryEnd { get; set; }
@@ -117,6 +124,7 @@ public class BookingSummaryDto
 
     public TransportMode Mode { get; set; }
     public FreightMode FreightMode { get; set; }
+    public ServiceScope ServiceScope { get; set; }
     public ShipmentType ShipmentType { get; set; }
     public Guid? PolId { get; set; }
     public Guid? PodId { get; set; }
@@ -276,6 +284,7 @@ public class UnAssignedBookingDto
 
     public TransportMode Mode { get; set; }
     public FreightMode FreightMode { get; set; }
+    public ServiceScope ServiceScope { get; set; }
     public ShipmentType ShipmentType { get; set; }
 
     public DateTimeOffset? RequestedPickupStart { get; set; }

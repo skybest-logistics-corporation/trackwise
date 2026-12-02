@@ -56,6 +56,18 @@ export class ReportsHubComponent {
 
     return [
       {
+        label: "Commercial",
+        cards: [
+          {
+            title: "Rate Offer & Sales Conversion",
+            description:
+              "Proposal rounds, sales conversion, costing vs. offered rate margins, and lost opportunities.",
+            icon: "file-text",
+            route: "/reports/rate-offers",
+          },
+        ],
+      },
+      {
         label: "Operations",
         cards: [
           {

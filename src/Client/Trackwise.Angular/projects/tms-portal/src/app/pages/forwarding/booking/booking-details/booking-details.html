@@ -65,7 +65,7 @@
           </span>
         }
 
-        @if (isColdChainOrTrucking() ? isInProgress() : isConfirmed()) {
+        @if (isRoad() ? isInProgress() : isConfirmed() || isInProgress()) {
           <ui-button
             icon="check"
             intent="success"
@@ -75,7 +75,7 @@
           />
         }
 
-        @if (isConfirmed() && isColdChainOrTrucking()) {
+        @if (isConfirmed() && isRoad()) {
           <ui-button
             icon="truck"
             intent="primary"
@@ -89,7 +89,7 @@
   </div>
 
   @if (isLoading()) {
-    <div class="flex min-h-[300px] items-center justify-center">
+    <div class="flex min-h-75 items-center justify-center">
       <ui-stack direction="row" align="center" gap="3">
         <ui-spinner />
         <ui-typography variant="body" color="muted">Loading booking details...</ui-typography>
@@ -136,94 +136,186 @@
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <!-- Left Column (Primary Details: Route, Cargo, Financials, Docs) -->
       <div class="space-y-6 lg:col-span-2">
-        <!-- Route & Stops -->
+        <!-- Route: stops (road) or legs (everything else) -->
         <ui-surface variant="elevated" [border]="true">
           <div class="flex items-center justify-between border-b pb-3">
             <div>
-              <h3 class="text-base font-semibold">Route & Stops</h3>
+              <h3 class="text-base font-semibold">
+                {{ isRoad() ? "Route & Stops" : "Route & Legs" }}
+              </h3>
               <p class="text-muted-foreground text-xs">
-                Sequential journey schedule and transit points
+                {{
+                  isRoad()
+                    ? "Sequential journey schedule and transit points"
+                    : "Main carriage and door legs covered by this booking"
+                }}
               </p>
             </div>
-            @if (b.totalDistanceKm) {
+
+            @if (isRoad() && b.totalDistanceKm) {
               <span
                 class="bg-secondary inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium"
               >
                 {{ b.totalDistanceKm | number: "1.0-0" }} km total
               </span>
+            } @else if (!isRoad() && b.serviceScope) {
+              <span
+                class="bg-primary/10 text-primary inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold"
+              >
+                {{ label(b.serviceScope) }}
+              </span>
             }
           </div>
 
-          @if (b.stops?.length) {
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm">
-                <thead>
-                  <tr
-                    class="text-muted-foreground border-b text-xs font-medium tracking-wider uppercase"
-                  >
-                    <th class="py-2.5 pr-3">Seq</th>
-                    <th class="py-2.5 pr-3">Type</th>
-                    <th class="py-2.5 pr-3">Location</th>
-                    <th class="py-2.5 pr-3">Window</th>
-                    <th class="py-2.5">Instructions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-border/60 divide-y">
-                  @for (s of b.stops; track s.sequence) {
-                    <tr class="hover:bg-muted/30 transition-colors">
-                      <td class="py-3 pr-3 font-semibold">{{ s.sequence }}</td>
-                      <td class="py-3 pr-3">
-                        <span
-                          class="bg-muted inline-flex items-center rounded px-2 py-0.5 text-xs font-medium"
-                        >
-                          {{ label(s.type) }}
-                        </span>
-                      </td>
-                      <td class="py-3 pr-3 font-medium">
-                        {{ s.locationName || "Unknown location" }}
-                      </td>
-                      <td class="text-muted-foreground py-3 pr-3 text-xs whitespace-nowrap">
-                        <div>{{ s.windowStart ? (s.windowStart | date: "short") : "—" }}</div>
-                        <div>{{ s.windowEnd ? (s.windowEnd | date: "short") : "—" }}</div>
-                      </td>
-                      <td class="text-muted-foreground py-3 text-xs">
-                        {{ s.instructions || "—" }}
-                      </td>
+          @if (isRoad()) {
+            <!-- Road: stop-by-stop lane -->
+            @if (b.stops?.length) {
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead>
+                    <tr
+                      class="text-muted-foreground border-b text-xs font-medium tracking-wider uppercase"
+                    >
+                      <th class="py-2.5 pr-3">Seq</th>
+                      <th class="py-2.5 pr-3">Type</th>
+                      <th class="py-2.5 pr-3">Location</th>
+                      <th class="py-2.5 pr-3">Window</th>
+                      <th class="py-2.5">Instructions</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          } @else if (b.pol || b.pod) {
-            <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              @if (b.pol; as pol) {
-                <div class="bg-muted/40 rounded-lg p-3">
-                  <span class="text-muted-foreground block text-xs">Port of Loading (POL)</span>
-                  <span class="text-sm font-medium">
-                    {{ pol.name || pol.code || "Unknown POL" }}
-                  </span>
-                  @if (pol.code || pol.countryCode) {
-                    <span class="text-muted-foreground mt-0.5 block text-xs">
-                      {{ pol.code }} {{ pol.countryCode ? "(" + pol.countryCode + ")" : "" }}
+                  </thead>
+                  <tbody class="divide-border/60 divide-y">
+                    @for (s of b.stops; track s.sequence) {
+                      <tr class="hover:bg-muted/30 transition-colors">
+                        <td class="py-3 pr-3 font-semibold">{{ s.sequence }}</td>
+                        <td class="py-3 pr-3">
+                          <span
+                            class="bg-muted inline-flex items-center rounded px-2 py-0.5 text-xs font-medium"
+                          >
+                            {{ label(s.type) }}
+                          </span>
+                        </td>
+                        <td class="py-3 pr-3 font-medium">
+                          {{ s.locationName || "Unknown location" }}
+                        </td>
+                        <td class="text-muted-foreground py-3 pr-3 text-xs whitespace-nowrap">
+                          <div>{{ s.windowStart ? (s.windowStart | date: "short") : "—" }}</div>
+                          <div>{{ s.windowEnd ? (s.windowEnd | date: "short") : "—" }}</div>
+                        </td>
+                        <td class="text-muted-foreground py-3 text-xs">
+                          {{ s.instructions || "—" }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="text-muted-foreground py-6 text-center text-sm">
+                No route stops assigned to this booking.
+              </p>
+            }
+          } @else if (b.pol || b.pod || b.pickupLocation || b.deliveryLocation) {
+            <!-- Ocean / Air / Rail / Multimodal: pickup door -> POL -> POD -> delivery door -->
+            <ol class="mt-4">
+              @if (hasOriginLeg()) {
+                <li class="flex gap-3">
+                  <div class="flex flex-col items-center">
+                    <span class="bg-primary mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"></span>
+                    <span class="bg-border mt-1 w-px flex-1"></span>
+                  </div>
+                  <div class="min-w-0 flex-1 pb-4">
+                    <span class="text-muted-foreground block text-xs">Origin Pickup (Door)</span>
+                    <span class="text-sm font-medium">
+                      {{
+                        b.pickupLocation
+                          ? (b.pickupLocation.code ? b.pickupLocation.code + " - " : "") +
+                            b.pickupLocation.name
+                          : "Unknown location"
+                      }}
                     </span>
-                  }
-                </div>
+                    <span class="text-muted-foreground block text-xs">
+                      Requested:
+                      {{ b.requestedPickupStart ? (b.requestedPickupStart | date: "medium") : "—" }}
+                    </span>
+                  </div>
+                </li>
               }
 
-              @if (b.pod; as pod) {
-                <div class="bg-muted/40 rounded-lg p-3">
-                  <span class="text-muted-foreground block text-xs">Port of Discharge (POD)</span>
-                  <span class="text-sm font-medium">
-                    {{ pod.name || pod.code || "Unknown POD" }}
+              <li class="flex gap-3">
+                <div class="flex flex-col items-center">
+                  <span class="bg-foreground mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"></span>
+                  <span class="bg-border mt-1 w-px flex-1"></span>
+                </div>
+                <div class="min-w-0 flex-1 pb-4">
+                  <span class="text-muted-foreground block text-xs">
+                    {{ b.mode === "air" ? "Airport of Departure (POL)" : "Port of Loading (POL)" }}
                   </span>
-                  @if (pod.code || pod.countryCode) {
-                    <span class="text-muted-foreground mt-0.5 block text-xs">
-                      {{ pod.code }} {{ pod.countryCode ? "(" + pod.countryCode + ")" : "" }}
+                  @if (b.pol; as pol) {
+                    <span class="text-sm font-medium">
+                      {{ pol.name || pol.code || "Unknown POL" }}
                     </span>
+                    @if (pol.code || pol.countryCode) {
+                      <span class="text-muted-foreground block text-xs">
+                        {{ pol.code }} {{ pol.countryCode ? "(" + pol.countryCode + ")" : "" }}
+                      </span>
+                    }
+                  } @else {
+                    <span class="text-muted-foreground text-sm">—</span>
                   }
                 </div>
+              </li>
+
+              <li class="flex gap-3">
+                <div class="flex flex-col items-center">
+                  <span class="bg-foreground mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"></span>
+                  @if (hasDestinationLeg()) {
+                    <span class="bg-border mt-1 w-px flex-1"></span>
+                  }
+                </div>
+                <div class="min-w-0 flex-1 pb-4">
+                  <span class="text-muted-foreground block text-xs">
+                    {{
+                      b.mode === "air" ? "Airport of Destination (POD)" : "Port of Discharge (POD)"
+                    }}
+                  </span>
+                  @if (b.pod; as pod) {
+                    <span class="text-sm font-medium">
+                      {{ pod.name || pod.code || "Unknown POD" }}
+                    </span>
+                    @if (pod.code || pod.countryCode) {
+                      <span class="text-muted-foreground block text-xs">
+                        {{ pod.code }} {{ pod.countryCode ? "(" + pod.countryCode + ")" : "" }}
+                      </span>
+                    }
+                  } @else {
+                    <span class="text-muted-foreground text-sm">—</span>
+                  }
+                </div>
+              </li>
+
+              @if (hasDestinationLeg()) {
+                <li class="flex gap-3">
+                  <div class="flex flex-col items-center">
+                    <span class="bg-primary mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"></span>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <span class="text-muted-foreground block text-xs">Final Delivery (Door)</span>
+                    <span class="text-sm font-medium">
+                      {{
+                        b.deliveryLocation
+                          ? (b.deliveryLocation.code ? b.deliveryLocation.code + " - " : "") +
+                            b.deliveryLocation.name
+                          : "Unknown location"
+                      }}
+                    </span>
+                    <span class="text-muted-foreground block text-xs">
+                      Requested:
+                      {{ b.requestedDeliveryEnd ? (b.requestedDeliveryEnd | date: "medium") : "—" }}
+                    </span>
+                  </div>
+                </li>
               }
-            </div>
+            </ol>
           } @else {
             <p class="text-muted-foreground py-6 text-center text-sm">
               No route or terminal information assigned to this booking.
@@ -626,7 +718,7 @@
                     }
 
                     @if (e.details) {
-                      <p class="text-muted-foreground mt-0.5 text-xs break-words">
+                      <p class="text-muted-foreground mt-0.5 text-xs wrap-break-word">
                         {{ e.details }}
                       </p>
                     }
@@ -690,6 +782,12 @@
                 <span class="font-medium">{{ label(b.freightMode) }}</span>
               </div>
             </div>
+            @if (!isRoad()) {
+              <div>
+                <span class="text-muted-foreground block text-xs">Service Scope</span>
+                <span class="font-medium">{{ label(b.serviceScope) }}</span>
+              </div>
+            }
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <span class="text-muted-foreground block text-xs">Incoterm</span>
@@ -709,18 +807,22 @@
             Timeline Windows
           </h4>
           <div class="space-y-3 text-sm">
-            <div>
-              <span class="text-muted-foreground block text-xs">Requested Pickup</span>
-              <span class="font-medium">
-                {{ b.requestedPickupStart ? (b.requestedPickupStart | date: "medium") : "—" }}
-              </span>
-            </div>
-            <div>
-              <span class="text-muted-foreground block text-xs">Requested Delivery</span>
-              <span class="font-medium">
-                {{ b.requestedDeliveryEnd ? (b.requestedDeliveryEnd | date: "medium") : "—" }}
-              </span>
-            </div>
+            @if (isRoad() || hasOriginLeg()) {
+              <div>
+                <span class="text-muted-foreground block text-xs">Requested Pickup</span>
+                <span class="font-medium">
+                  {{ b.requestedPickupStart ? (b.requestedPickupStart | date: "medium") : "—" }}
+                </span>
+              </div>
+            }
+            @if (isRoad() || hasDestinationLeg()) {
+              <div>
+                <span class="text-muted-foreground block text-xs">Requested Delivery</span>
+                <span class="font-medium">
+                  {{ b.requestedDeliveryEnd ? (b.requestedDeliveryEnd | date: "medium") : "—" }}
+                </span>
+              </div>
+            }
             <div class="border-t pt-2">
               <span class="text-muted-foreground block text-xs">Booking Created</span>
               <span class="text-muted-foreground text-xs">
@@ -1004,7 +1106,7 @@
 </ui-dialog>
 
 @if (booking(); as b) {
-  @if (isColdChainOrTrucking()) {
+  @if (isRoad()) {
     <app-create-trip-dialog
       [bookingId]="b.id!"
       [tripDate]="tripDate()"

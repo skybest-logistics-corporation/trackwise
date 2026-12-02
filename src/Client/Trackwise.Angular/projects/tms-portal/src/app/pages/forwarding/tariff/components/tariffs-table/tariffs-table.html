@@ -29,7 +29,11 @@
         <tr>
           <th uiSortHeader="Name">Tariff</th>
 
+          <th uiSortHeader="Direction">Direction</th>
+
           <th uiSortHeader="CustomerName">Client</th>
+
+          <th uiSortHeader="CarrierName">Carrier</th>
 
           <th uiSortHeader="Mode">Freight Mode</th>
 
@@ -78,10 +82,30 @@
             </div>
           </td>
 
+          <!-- Direction -->
+          <td>
+            <span
+              class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium"
+              [class]="
+                tariff.direction === 'buy'
+                  ? 'bg-secondary/10 text-secondary-foreground'
+                  : 'bg-primary/10 text-primary'
+              "
+            >
+              {{ tariff.direction === "buy" ? "Buy" : "Sell" }}
+            </span>
+          </td>
+
           <!-- Client -->
           <td>
             <span class="text-muted-foreground">
               {{ tariff.customerName || "General" }}
+            </span>
+          </td>
+          <!-- Carrier -->
+          <td>
+            <span class="text-muted-foreground">
+              {{ tariff.carrierName || "—" }}
             </span>
           </td>
 

@@ -49,9 +49,6 @@ internal sealed class AddQuotationLinesHandler(ITenantUnitOfWork tenantUow)
             {
                 if (!tariff.IsActive || tariff.EffectiveFrom > today || (tariff.EffectiveTo.HasValue && tariff.EffectiveTo < today))
                     return Fail($"Tariff '{tariff.Name}' is not active or not currently effective.");
-
-                if (tariff.Mode != quotation.FreightMode)
-                    return Fail($"Tariff '{tariff.Name}' is a {tariff.Mode} tariff but the quotation is {quotation.FreightMode}.");
             }
 
             var baseError = ValidatePercentageBase(quotation, rate, item.BaseAmount);

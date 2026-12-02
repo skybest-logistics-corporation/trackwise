@@ -36,6 +36,7 @@ public class CreateQuotationRevisionHandlerTests
     {
         var source = CreateQuotation();
         var tariff = Tariff.Create(
+            TariffDirection.Sell,
             FreightMode.Domestic,
             ServiceLevel.Standard,
             "Domestic rates",

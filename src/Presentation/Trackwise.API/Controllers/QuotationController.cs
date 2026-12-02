@@ -59,6 +59,18 @@ public class QuotationController(IMediator mediator) : ControllerBase
             : BadRequest(ErrorResponse.FromResult(result));
     }
 
+    [HttpGet("status-counts", Name = "GetQuotationStatusCounts")]
+    [ProducesResponseType(typeof(List<QuotationStatusCountDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [Authorize(Policy = Permission.Quotation.View)]
+    public async Task<IActionResult> GetGuotationStatusCounts([FromQuery] GetQuotationStatusCountsQuery query, CancellationToken ct)
+    {
+        var result = await mediator.Send(query, ct);
+        return result.IsSuccess
+        ? Ok(result.Value)
+        : BadRequest(ErrorResponse.FromResult(result));
+    }
+
     [HttpPost(Name = "CreateQuotation")]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]

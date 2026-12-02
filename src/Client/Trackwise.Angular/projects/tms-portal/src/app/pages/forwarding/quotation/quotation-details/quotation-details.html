@@ -139,7 +139,7 @@
             <ui-stack direction="row" gap="2" align="center">
               <ui-icon name="truck" color="secondary" />
               <ui-typography variant="overline" color="secondary">
-                {{ isLaneBased() ? "Transport & Lane" : "Transport & Ports" }}
+                {{ isRoad() ? "Transport & Lane" : "Transport & Routing" }}
               </ui-typography>
             </ui-stack>
 
@@ -164,7 +164,9 @@
                   {{ q.incoterm || "-" }}
                 </ui-typography>
               </ui-grid>
-              @if (isLaneBased()) {
+
+              @if (isRoad()) {
+                <!-- Road: lane -->
                 <ui-grid [size]="{ xs: 6 }">
                   <ui-typography variant="caption" color="muted">Total Distance</ui-typography>
                   <ui-typography variant="body">
@@ -176,6 +178,34 @@
                   <ui-typography variant="body">{{ sortedStops().length }} stops</ui-typography>
                 </ui-grid>
               } @else {
+                <!-- Non-road: service scope, main carriage, door legs -->
+                <ui-grid [size]="{ xs: 12 }">
+                  <ui-typography variant="caption" color="muted">Service Scope</ui-typography>
+                  <div class="mt-1">
+                    <span
+                      class="bg-primary/10 text-primary inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                    >
+                      {{ formatLabel(q.serviceScope) }}
+                    </span>
+                  </div>
+                </ui-grid>
+
+                @if (hasOriginLeg()) {
+                  <ui-grid [size]="{ xs: 12 }">
+                    <ui-typography variant="caption" color="muted">
+                      Origin Pickup (Door)
+                    </ui-typography>
+                    <ui-typography variant="body">
+                      {{
+                        q.pickupLocation
+                          ? (q.pickupLocation.code ? q.pickupLocation.code + " - " : "") +
+                            q.pickupLocation.name
+                          : "-"
+                      }}
+                    </ui-typography>
+                  </ui-grid>
+                }
+
                 <ui-grid [size]="{ xs: 6 }">
                   <ui-typography variant="caption" color="muted">{{ polLabel() }}</ui-typography>
                   <ui-typography variant="body">
@@ -183,7 +213,7 @@
                   </ui-typography>
                   @if (q.pol?.countryCode) {
                     <ui-typography variant="caption" color="muted">
-                      {{ q.pol.countryCode }}
+                      {{ q.pol?.countryCode }}
                     </ui-typography>
                   }
                 </ui-grid>
@@ -198,9 +228,26 @@
                     </ui-typography>
                   }
                 </ui-grid>
+
+                @if (hasDestinationLeg()) {
+                  <ui-grid [size]="{ xs: 12 }">
+                    <ui-typography variant="caption" color="muted">
+                      Final Delivery (Door)
+                    </ui-typography>
+                    <ui-typography variant="body">
+                      {{
+                        q.deliveryLocation
+                          ? (q.deliveryLocation.code ? q.deliveryLocation.code + " - " : "") +
+                            q.deliveryLocation.name
+                          : "-"
+                      }}
+                    </ui-typography>
+                  </ui-grid>
+                }
               }
             </ui-grid>
-            @if (isLaneBased() && sortedStops().length) {
+
+            @if (isRoad() && sortedStops().length) {
               <ol class="border-border space-y-2 border-t pt-3">
                 @for (stop of sortedStops(); track stop.sequence) {
                   <li class="flex items-start gap-3">
@@ -476,23 +523,21 @@
           [disabled]="isBusy()"
           (click)="openAcceptDialog()"
         />
-        @if (canApprove()) {
-          <ui-button
-            icon="x"
-            intent="danger"
-            appearance="outlined"
-            label="Reject"
-            [disabled]="isBusy()"
-            (click)="openRejectDialog()"
-          />
-          <ui-button
-            icon="clock"
-            appearance="text"
-            label="Expire"
-            [disabled]="isBusy()"
-            (click)="expire()"
-          />
-        }
+        <ui-button
+          icon="x"
+          intent="danger"
+          appearance="outlined"
+          label="Reject"
+          [disabled]="isBusy()"
+          (click)="openRejectDialog()"
+        />
+        <ui-button
+          icon="clock"
+          appearance="text"
+          label="Expire"
+          [disabled]="isBusy()"
+          (click)="expire()"
+        />
       }
 
       @if (q.status === "accepted") {

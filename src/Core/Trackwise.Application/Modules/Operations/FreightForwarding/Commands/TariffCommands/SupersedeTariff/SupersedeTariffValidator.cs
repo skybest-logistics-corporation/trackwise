@@ -6,12 +6,22 @@ internal sealed class SupersedeTariffValidator : AbstractValidator<SupersedeTari
 {
     public SupersedeTariffValidator()
     {
+        RuleFor(i => i.Id).NotEmpty();
+
         RuleFor(i => i.EffectiveFrom)
-            .NotEmpty()
-            .GreaterThanOrEqualTo(DateOnly.FromDateTime(DateTime.UtcNow.Date));
+            .NotEmpty();
+
         RuleFor(i => i.EffectiveTo)
             .GreaterThanOrEqualTo(i => i.EffectiveFrom)
-            .When(i => i.EffectiveTo.HasValue);
-        RuleFor(i => i.Reason).MaximumLength(500).When(i => i.Reason is not null);
+            .When(i => i.EffectiveTo.HasValue)
+            .WithMessage("EffectiveTo must be on or after EffectiveFrom.");
+
+        RuleFor(i => i.ContractRef)
+            .MaximumLength(100)
+            .When(i => i.ContractRef is not null);
+
+        RuleFor(i => i.Reason)
+            .MaximumLength(500)
+            .When(i => i.Reason is not null);
     }
 }

@@ -14,7 +14,15 @@ internal sealed class ConvertQuotationToBookingHandler(ITenantUnitOfWork tenantU
     public async Task<Result<Guid>> Handle(ConvertQuotationToBookingCommand req, CancellationToken ct)
     {
         var currentUser = currentUserService.GetUserName();
-        var quotation = await tenantUow.Repository<Quotation>().GetByIdAsync(req.QuotationId, ct);
+
+        // Load everything Booking.CreateDraftFromQuotation reads: the issued price snapshots on each line,
+        // plus TariffRate -> Tariff -> ContainerType (truck/container attributes) and ChargeCode (descriptions).
+        // Without these, charges or tariff attributes silently come through empty.
+        var quotation = await tenantUow.Repository<Quotation>().Query()
+            .Include(q => q.Lines).ThenInclude(l => l.TariffRate).ThenInclude(r => r!.ChargeCode)
+            .Include(q => q.Lines).ThenInclude(l => l.TariffRate).ThenInclude(r => r!.Tariff).ThenInclude(t => t!.ContainerType)
+            .FirstOrDefaultAsync(q => q.Id == req.QuotationId, ct);
+
         if (quotation is null)
         {
             return Result<Guid>.Fail($"Quotation with ID '{req.QuotationId}' not found.");
@@ -40,19 +48,28 @@ internal sealed class ConvertQuotationToBookingHandler(ITenantUnitOfWork tenantU
             .IgnoreQueryFilters()
             .CountAsync(b => b.QuotationId == quotation.Id, ct);
 
-        var booking = Booking.CreateDraftFromQuotation(
-            quotation,
-            bookingSequence: existingCount + 1,
-            requestedPickupDate: req.RequestedPickupDate,
-            requestedDeliveryDate: req.RequestedDeliveryDate,
-            notes: req.Notes,
-            createdBy: currentUser);
+        Booking booking;
+        try
+        {
+            // Domain invariants (e.g. a line with no issued price snapshot) throw InvalidOperationException;
+            // surface them as failed Results instead of 500s.
+            booking = Booking.CreateDraftFromQuotation(
+                quotation,
+                bookingSequence: existingCount + 1,
+                requestedPickupDate: req.RequestedPickupDate,
+                requestedDeliveryDate: req.RequestedDeliveryDate,
+                notes: req.Notes,
+                createdBy: currentUser);
+
+            quotation.RecordConvertedToBooking(booking.Id, booking.BookingNumber, currentUser);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return Result<Guid>.Fail(ex.Message);
+        }
 
         await tenantUow.Repository<Booking>().AddAsync(booking, ct);
-        quotation.RecordConvertedToBooking(booking.Id, booking.BookingNumber, currentUser);
-
         await tenantUow.SaveChangesAsync(ct);
-
 
         return Result<Guid>.Ok(booking.Id);
     }

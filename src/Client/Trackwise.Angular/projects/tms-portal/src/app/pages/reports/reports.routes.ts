@@ -113,6 +113,18 @@ export const reportsRoutes: Routes = [
         },
       },
       {
+        path: "rate-offers",
+        loadComponent: () =>
+          import("./rate-offers-report/rate-offers-report").then(
+            (m) => m.RateOffersReportComponent,
+          ),
+        canActivate: [authGuard],
+        data: {
+          breadcrumb: "Rate Offers & Sales Conversion",
+          permission: Permission.Stat.View,
+        },
+      },
+      {
         path: "",
         loadComponent: () => import("./reports-hub/reports-hub").then((m) => m.ReportsHubComponent),
         canActivate: [authGuard],

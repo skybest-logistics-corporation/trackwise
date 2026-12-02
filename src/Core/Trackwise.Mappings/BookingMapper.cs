@@ -1,6 +1,7 @@
 using Riok.Mapperly.Abstractions;
 using Trackwise.Domain.Entities;
 using Trackwise.Domain.Entities.FreightForwarding;
+using Trackwise.Domain.Primitives.Enums.FreightForwarding;
 using Trackwise.Domain.Primitives.Enums.FreightForwarding.BookingEnums;
 using Trackwise.Domain.Primitives.ValueObjects;
 using Trackwise.Shared.Models;
@@ -13,10 +14,15 @@ namespace Trackwise.Mappings;
 /// </summary>
 [Mapper]
 [UseStaticMapper(typeof(TerminalMapper))]
+[UseStaticMapper(typeof(LocationMapper))]
 public static partial class BookingMapper
 {
     // ── Detail ───────────────────────────────────────────────────────────────
 
+    // Target-strict: every BookingDto member must be mapped or ignored. The routing members
+    // (ServiceScope, PolId/PodId, Pol/Pod, PickupLocationId/DeliveryLocationId, PickupLocation/DeliveryLocation)
+    // map by name. RequestedPickupStart / RequestedDeliveryEnd map from the entity's computed properties,
+    // which fall back to the door-leg dates for non-road bookings.
     [MapperRequiredMapping(RequiredMappingStrategy.Target)]
     [MapperIgnoreTarget(nameof(BookingDto.CustomerName))]
     [MapperIgnoreTarget(nameof(BookingDto.TotalDistanceKm))]
@@ -33,10 +39,11 @@ public static partial class BookingMapper
     private static partial BookingDto ToDtoCore(this Booking entity);
 
     /// <summary>
-    /// Full detail DTO. Requires Charges and Documents to be loaded on the entity. Everything that
-    /// is not on the aggregate is passed in, batch-loaded by the caller, never read per row.
+    /// Full detail DTO. Requires Charges, Documents, Pol, Pod, PickupLocation and DeliveryLocation to be loaded
+    /// on the entity. Everything that is not on the aggregate is passed in, batch-loaded by the caller,
+    /// never read per row.
     /// </summary>
-    /// <param name="locationNames">LocationId -> name for the lane's stops (one batched lookup).</param>
+    /// <param name="locationNames">LocationId -> name for the lane's stops (Road only; one batched lookup).</param>
     public static BookingDto ToDto(
         this Booking entity,
         string customerName,
@@ -52,6 +59,19 @@ public static partial class BookingMapper
         dto.TruckType = entity.TruckType;
         dto.TonnageClass = entity.TonnageClass;
         dto.ContainerType = entity.ContainerType;
+        dto.ServiceScope = entity.ServiceScope;
+        dto.DeliveryLocation = entity.DeliveryLocation is null ? null : new LocationDto
+        {
+            Id = entity.DeliveryLocation.Id,
+            Code = entity.DeliveryLocation.Code,
+            Name = entity.DeliveryLocation.Name
+        };
+        dto.PickupLocation = entity.PickupLocation is null ? null : new LocationDto
+        {
+            Id = entity.PickupLocation.Id,
+            Code = entity.PickupLocation.Code,
+            Name = entity.PickupLocation.Name
+        };
 
         // Money comes from the locked charge lines.
         var totals = entity.GetTotals();
@@ -67,7 +87,8 @@ public static partial class BookingMapper
             .Select(e => e.ToEventDto())
             .ToList();
 
-        // Logistics
+        // Logistics. Only Road bookings carry a lane; for everything else Lane is null,
+        // so Stops stays empty and the route is described by Pol/Pod + the door locations.
         dto.TotalDistanceKm = entity.Lane?.TotalDistanceKm ?? 0m;
         dto.Stops = (entity.Lane?.Stops ?? [])
             .OrderBy(s => s.Sequence)
@@ -140,7 +161,10 @@ public static partial class BookingMapper
 
         Mode = entity.Mode,
         FreightMode = entity.FreightMode,
+        ServiceScope = entity.ServiceScope,
         ShipmentType = entity.ShipmentType,
+        PolId = entity.PolId,
+        PodId = entity.PodId,
         RequestedPickupStart = entity.RequestedPickupStart,
         RequestedDeliveryEnd = entity.RequestedDeliveryEnd,
 
@@ -203,7 +227,8 @@ public static partial class BookingMapper
 
     /// <summary>
     /// A planning-board row. Location names are batch-loaded by the caller (LocationId -> name),
-    /// never read per row.
+    /// never read per row. For non-road bookings the caller must include PickupLocationId and
+    /// DeliveryLocationId in that lookup, and load the Pol / Pod navigations.
     /// </summary>
     public static UnAssignedBookingDto ToUnassignedDto(
         this Booking entity,
@@ -212,7 +237,38 @@ public static partial class BookingMapper
     {
         string NameOf(Guid locationId) => locationNames.GetValueOrDefault(locationId, "Unknown location");
 
+        var isRoad = entity.Mode == TransportMode.Road;
         var stops = (entity.Lane?.Stops ?? []).OrderBy(s => s.Sequence).ToList();
+
+        string originName;
+        string destinationName;
+        int stopCount;
+        List<string> dropNames;
+
+        if (isRoad)
+        {
+            originName = entity.Lane?.FirstPickup is { } firstPickup ? NameOf(firstPickup.LocationId) : string.Empty;
+            destinationName = entity.Lane?.FinalDrop is { } finalDrop ? NameOf(finalDrop.LocationId) : string.Empty;
+            stopCount = stops.Count;
+            dropNames = stops.Where(s => s.Type == StopType.Dropoff).Select(s => NameOf(s.LocationId)).ToList();
+        }
+        else
+        {
+            // Origin/destination fall back to the port when that leg isn't a door.
+            // (Assumes Terminal exposes Name; adjust if your property is different.)
+            originName = entity.ServiceScope.HasOriginLeg() && entity.PickupLocationId is { } pickupId
+                ? NameOf(pickupId)
+                : entity.Pol?.Name ?? string.Empty;
+            destinationName = entity.ServiceScope.HasDestinationLeg() && entity.DeliveryLocationId is { } deliveryId
+                ? NameOf(deliveryId)
+                : entity.Pod?.Name ?? string.Empty;
+
+            // StopCount = number of door legs to be trucked (0-2); DropNames = the delivery door, if any.
+            stopCount = (entity.ServiceScope.HasOriginLeg() ? 1 : 0) + (entity.ServiceScope.HasDestinationLeg() ? 1 : 0);
+            dropNames = entity.ServiceScope.HasDestinationLeg() && entity.DeliveryLocationId is { } dropId
+                ? [NameOf(dropId)]
+                : [];
+        }
 
         return new UnAssignedBookingDto
         {
@@ -224,19 +280,16 @@ public static partial class BookingMapper
 
             Mode = entity.Mode,
             FreightMode = entity.FreightMode,
+            ServiceScope = entity.ServiceScope,
             ShipmentType = entity.ShipmentType,
 
             RequestedPickupStart = entity.RequestedPickupStart,
             RequestedDeliveryEnd = entity.RequestedDeliveryEnd,
 
-            OriginName = entity.Lane?.FirstPickup is { } firstPickup
-                ? NameOf(firstPickup.LocationId)
-                : string.Empty,
-            DestinationName = entity.Lane?.FinalDrop is { } finalDrop
-                ? NameOf(finalDrop.LocationId)
-                : string.Empty,
-            StopCount = stops.Count,
-            DropNames = stops.Where(s => s.Type == StopType.Dropoff).Select(s => NameOf(s.LocationId)).ToList(),
+            OriginName = originName,
+            DestinationName = destinationName,
+            StopCount = stopCount,
+            DropNames = dropNames,
 
             Commodity = entity.CargoSpec?.Commodity,
             TotalWeightKg = entity.CargoSpec?.TotalWeightKg,

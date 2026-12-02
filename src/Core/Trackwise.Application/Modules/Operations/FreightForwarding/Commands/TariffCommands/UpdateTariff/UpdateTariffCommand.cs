@@ -20,5 +20,11 @@ public class UpdateTariffCommand : ICommand<Result>
     public TruckTonnageClass? TonnageClass { get; set; }
     public Guid? ContainerTypeId { get; set; }
     public Guid? CarrierId { get; set; }
+    public Guid? CustomerId { get; set; }
     public string? ContractRef { get; set; }
+
+    /// <summary>
+    /// Selling tariffs only. When provided, updates tariff-level AutoSync and cascades to linked rates.
+    /// </summary>
+    public bool? AutoSyncWithSource { get; set; }
 }
