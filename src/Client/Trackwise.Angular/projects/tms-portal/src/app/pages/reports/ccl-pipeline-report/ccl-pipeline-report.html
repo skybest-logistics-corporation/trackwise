@@ -33,7 +33,7 @@
     <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
       <app-stat-card
         icon="trending-up"
-        label="Inquiry to quotation"
+        label="Got a quote"
         [value]="(data()?.inquiryToQuotePercent || 0 | number: '1.1-1') + '%'"
         color="blue"
       />
@@ -41,7 +41,7 @@
     <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
       <app-stat-card
         icon="shield-check"
-        label="Quotations accepted (of sent)"
+        label="Quotes accepted"
         [value]="(data()?.quoteAcceptPercent || 0 | number: '1.1-1') + '%'"
         color="green"
       />
@@ -49,7 +49,7 @@
     <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
       <app-stat-card
         icon="refresh-cw"
-        label="Avg. proposal rounds"
+        label="Proposal rounds"
         [value]="(data()?.averageProposalRounds || 0 | number: '1.1-1') + ''"
         color="orange"
       />
@@ -57,7 +57,7 @@
     <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
       <app-stat-card
         icon="calendar"
-        label="Bookings (delivered)"
+        label="Bookings (done)"
         [value]="(data()?.bookings || 0) + ' (' + (data()?.bookingsDelivered || 0) + ')'"
         color="blue"
       />
@@ -65,7 +65,7 @@
     <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
       <app-stat-card
         icon="circle-x"
-        label="Bookings cancelled or lost"
+        label="Cancelled / lost"
         [value]="(data()?.bookingsCancelled || 0) + ''"
         color="orange"
       />
@@ -81,7 +81,7 @@
     <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
       <app-stat-card
         icon="file-text"
-        label="Bookings with no quotation"
+        label="No quotation"
         [value]="(data()?.bookingsWithoutQuotation || 0) + ''"
         color="orange"
       />
