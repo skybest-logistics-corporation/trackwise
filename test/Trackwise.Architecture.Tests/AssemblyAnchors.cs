@@ -26,6 +26,7 @@ internal static class AssemblyAnchors
     public static readonly Assembly InfrastructureDocuments = typeof(Trackwise.Infrastructure.Documents.Registrar).Assembly;
     public static readonly Assembly InfrastructureEld = typeof(Trackwise.Infrastructure.Integrations.Eld.Registrar).Assembly;
     public static readonly Assembly InfrastructureFuelCards = typeof(Trackwise.Infrastructure.Integrations.FuelCards.Registrar).Assembly;
+    public static readonly Assembly InfrastructureMonday = typeof(Trackwise.Infrastructure.Integrations.Monday.Registrar).Assembly;
     public static readonly Assembly InfrastructureLoadBoard = typeof(Trackwise.Infrastructure.Integrations.LoadBoard.Registrar).Assembly;
     public static readonly Assembly InfrastructurePayments = typeof(Trackwise.Infrastructure.Payments.Registrar).Assembly;
     public static readonly Assembly InfrastructurePersistence = typeof(Trackwise.Infrastructure.Persistence.Registrar).Assembly;
@@ -44,6 +45,7 @@ internal static class AssemblyAnchors
         InfrastructureEld,
         InfrastructureFuelCards,
         InfrastructureLoadBoard,
+        InfrastructureMonday,
         InfrastructurePayments,
         InfrastructurePersistence,
         InfrastructureRouting,

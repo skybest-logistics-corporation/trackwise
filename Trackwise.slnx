@@ -15,6 +15,7 @@
     <Project Path="src/Infrastructure/Trackwise.Infrastructure.Integrations.Common/Trackwise.Infrastructure.Integrations.Common.csproj" />
     <Project Path="src/Infrastructure/Trackwise.Infrastructure.Integrations.Eld/Trackwise.Infrastructure.Integrations.Eld.csproj" />
     <Project Path="src/Infrastructure/Trackwise.Infrastructure.Integrations.FuelCards/Trackwise.Infrastructure.Integrations.FuelCards.csproj" />
+    <Project Path="src/Infrastructure/Trackwise.Infrastructure.Integrations.Monday/Trackwise.Infrastructure.Integrations.Monday.csproj" />
     <Project Path="src/Infrastructure/Trackwise.Infrastructure.Integrations.LoadBoard/Trackwise.Infrastructure.Integrations.LoadBoard.csproj" />
     <Project Path="src/Infrastructure/Trackwise.Infrastructure.Payments/Trackwise.Infrastructure.Payments.csproj" />
     <Project Path="src/Infrastructure/Trackwise.Infrastructure.Persistence/Trackwise.Infrastructure.Persistence.csproj" />

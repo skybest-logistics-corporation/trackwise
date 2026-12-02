@@ -6623,6 +6623,232 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                     b.ToTable("message_read_receipts", (string)null);
                 });
 
+            modelBuilder.Entity("Trackwise.Domain.Entities.MondayBoardSync", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActivityCursor")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activity_cursor");
+
+                    b.Property<long>("BoardId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("board_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTime?>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_synced_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_monday_board_syncs");
+
+                    b.HasIndex("BoardId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_monday_board_syncs_board_id");
+
+                    b.ToTable("monday_board_syncs", (string)null);
+                });
+
+            modelBuilder.Entity("Trackwise.Domain.Entities.MondayItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long?>("AccountItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("account_item_id");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<long>("BoardId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("board_id");
+
+                    b.Property<decimal?>("Cost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cost");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateOnly?>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("GroupTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("group_title");
+
+                    b.Property<long?>("InquiryItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("inquiry_item_id");
+
+                    b.Property<bool>("IsRemoved")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_removed");
+
+                    b.Property<long>("ItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTime>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_synced_at");
+
+                    b.Property<DateTime>("MondayCreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("monday_created_at");
+
+                    b.Property<DateTime?>("MondayUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("monday_updated_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("name");
+
+                    b.Property<long?>("QuotationItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("quotation_item_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("ReferenceNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("reference_number");
+
+                    b.Property<string>("Service")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("service");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("StatusSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_since");
+
+                    b.Property<int>("SubitemCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("subitem_count");
+
+                    b.Property<string>("SyncProblem")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("sync_problem");
+
+                    b.Property<long?>("TariffItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tariff_item_id");
+
+                    b.Property<string>("ValuesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values_json");
+
+                    b.HasKey("Id")
+                        .HasName("pk_monday_items");
+
+                    b.HasIndex("ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_monday_items_item_id");
+
+                    b.HasIndex("Kind", "Date")
+                        .HasDatabaseName("ix_monday_items_kind_date");
+
+                    b.ToTable("monday_items", (string)null);
+                });
+
+            modelBuilder.Entity("Trackwise.Domain.Entities.MondayStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<long?>("ChangedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("from_status");
+
+                    b.Property<long>("ItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("item_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("MondayItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("monday_item_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<string>("ToStatus")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("to_status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_monday_status_changes");
+
+                    b.HasIndex("Kind", "ChangedAt")
+                        .HasDatabaseName("ix_monday_status_changes_kind_changed_at");
+
+                    b.HasIndex("MondayItemId", "ChangedAt")
+                        .HasDatabaseName("ix_monday_status_changes_monday_item_id_changed_at");
+
+                    b.ToTable("monday_status_changes", (string)null);
+                });
+
             modelBuilder.Entity("Trackwise.Domain.Entities.NegotiationMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -12803,6 +13029,16 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                     b.Navigation("Message");
 
                     b.Navigation("ReadBy");
+                });
+
+            modelBuilder.Entity("Trackwise.Domain.Entities.MondayStatusChange", b =>
+                {
+                    b.HasOne("Trackwise.Domain.Entities.MondayItem", null)
+                        .WithMany()
+                        .HasForeignKey("MondayItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_monday_status_changes_monday_items_monday_item_id");
                 });
 
             modelBuilder.Entity("Trackwise.Domain.Entities.NegotiationMessage", b =>

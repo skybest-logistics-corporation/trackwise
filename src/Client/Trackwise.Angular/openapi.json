@@ -27756,6 +27756,92 @@
         }
       }
     },
+    "/reports/ccl-pipeline": {
+      "get": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "GetCclPipelineReport",
+        "parameters": [
+          {
+            "name": "StartDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "EndDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "StuckDays",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CclPipelineReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/ccl-pipeline/sync": {
+      "post": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "SyncCclPipeline",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MondaySyncResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/roles/app": {
       "get": {
         "tags": [
@@ -35188,6 +35274,38 @@
         }
       }
     },
+    "/webhooks/monday/{tenantId}/{secret}": {
+      "post": {
+        "tags": [
+          "Webhook"
+        ],
+        "operationId": "ProcessMondayWebhook",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "secret",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/webhooks/resend": {
       "post": {
         "tags": [
@@ -40170,6 +40288,287 @@
           "liquidated"
         ],
         "type": "string"
+      },
+      "CclBoardSyncDto": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "type": "string",
+            "nullable": true
+          },
+          "boardId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastSyncedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclClientRowDto": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "nullable": true
+          },
+          "inquiries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quotations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "delivered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "revenue": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclItemDto": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "referenceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "days": {
+            "type": "number",
+            "format": "double"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclPipelineReportDto": {
+        "type": "object",
+        "properties": {
+          "inquiries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inquiriesQuoted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inquiriesWon": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inquiriesLost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quotations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quotationsSent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quotationsAccepted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quotationsDeclined": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookingsDelivered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookingsCancelled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bookingsWithoutQuotation": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inquiryToQuotePercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "quoteAcceptPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "inquiryWinPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookingCompletionPercent": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageProposalRounds": {
+            "type": "number",
+            "format": "double"
+          },
+          "deliveredRevenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "statusCounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclStatusCountDto"
+            },
+            "nullable": true
+          },
+          "stageTimes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclStageTimeDto"
+            },
+            "nullable": true
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclReasonCountDto"
+            },
+            "nullable": true
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclClientRowDto"
+            },
+            "nullable": true
+          },
+          "stuck": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclItemDto"
+            },
+            "nullable": true
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclItemDto"
+            },
+            "nullable": true
+          },
+          "boards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclBoardSyncDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclReasonCountDto": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclStageTimeDto": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "moves": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "averageHours": {
+            "type": "number",
+            "format": "double"
+          },
+          "medianHours": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclStatusCountDto": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
       },
       "ChangeSubscriptionPlanCommand": {
         "type": "object",
@@ -51279,6 +51678,31 @@
           },
           "isDeleted": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MondaySyncResultDto": {
+        "type": "object",
+        "properties": {
+          "rowsRead": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "statusChanges": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "writeBacks": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false

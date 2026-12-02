@@ -65,6 +65,13 @@ export class ReportsHubComponent {
             icon: "file-text",
             route: "/reports/rate-offers",
           },
+          {
+            title: "CCL Sales & Bookings",
+            description:
+              "Inquiries, quotations and bookings from the CCL Monday boards: conversion, time in each status, stuck rows.",
+            icon: "calendar",
+            route: "/reports/ccl-pipeline",
+          },
         ],
       },
       {

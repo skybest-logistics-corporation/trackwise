@@ -1,3 +1,4 @@
+using Trackwise.Application.Modules.Integrations.Monday.Commands;
 using Trackwise.Shared.Identity.Policies;
 using Trackwise.Shared.Models;
 using MediatR;
@@ -120,6 +121,34 @@ public class ReportController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> GetRateOffersReport([FromQuery] RateOffersReportQuery request)
     {
         var result = await mediator.Send(request);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromResult(result));
+    }
+
+    /// <summary>
+    /// CCL Sales &amp; Bookings: inquiries, quotations and bookings synced from the Monday boards,
+    /// with conversion and how long rows sit in each status
+    /// </summary>
+    [HttpGet("ccl-pipeline", Name = "GetCclPipelineReport")]
+    [ProducesResponseType(typeof(CclPipelineReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [Authorize(Policy = Permission.Stat.View)]
+    public async Task<IActionResult> GetCclPipelineReport([FromQuery] CclPipelineReportQuery request)
+    {
+        var result = await mediator.Send(request);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromResult(result));
+    }
+
+    /// <summary>
+    /// Sync now: reads the company's CCL boards from Monday straight away instead of waiting for
+    /// the next catch-up run
+    /// </summary>
+    [HttpPost("ccl-pipeline/sync", Name = "SyncCclPipeline")]
+    [ProducesResponseType(typeof(MondaySyncResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [Authorize(Policy = Permission.Stat.View)]
+    public async Task<IActionResult> SyncCclPipeline()
+    {
+        var result = await mediator.Send(new SyncMondayBoardsCommand());
         return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromResult(result));
     }
 }

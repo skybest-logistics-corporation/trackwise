@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -32,6 +33,8 @@ using Trackwise.Infrastructure.Communications;
 using Trackwise.Infrastructure.Communications.SignalR.Hubs;
 using Trackwise.Infrastructure.Documents;
 using Trackwise.Infrastructure.Integrations.Accounting;
+using Trackwise.Infrastructure.Integrations.Monday;
+using Trackwise.Application.Abstractions.Integrations.Monday;
 using Trackwise.Infrastructure.Integrations.Eld;
 using Trackwise.Infrastructure.Integrations.FuelCards;
 using Trackwise.Infrastructure.Integrations.LoadBoard;
@@ -72,6 +75,7 @@ internal static class Setup
         services.AddLoadBoardIntegrations(configuration);
         services.AddAccountingIntegrations(configuration);
         services.AddFuelCardIntegrations(configuration);
+        services.AddMondayIntegration(configuration);
         services.AddPaymentsInfrastructure(configuration);
         services.AddTaxInfrastructure(configuration);
         services.AddRoutingInfrastructure(configuration);
@@ -288,6 +292,7 @@ internal static class Setup
         WebhookEventCleanupJob.ScheduleJobs();
         AIDispatchPolicyLearningJob.ScheduleJobs();
         NegotiationExpirySweepJob.ScheduleJobs();
+        MondaySyncJob.ScheduleJobs(app.Services.GetRequiredService<IOptions<MondaySyncOptions>>().Value);
 
         // Remove old stale dispatch agent job if it exists
         RecurringJob.RemoveIfExists("ai-dispatch");

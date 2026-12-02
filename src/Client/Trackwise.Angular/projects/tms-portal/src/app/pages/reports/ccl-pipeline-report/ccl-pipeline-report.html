@@ -1,0 +1,278 @@
+<ui-page-header
+  title="CCL Sales & Bookings"
+  subtitle="Inquiries, quotations and bookings from the CCL boards on Monday: conversion, time in each status, and rows that need attention"
+>
+  <ui-date-range-picker (datesChange)="onDateRangeChange($event)" />
+  <ui-button
+    icon="refresh-cw"
+    label="Sync now"
+    appearance="outlined"
+    [loading]="isSyncing()"
+    (click)="syncNow()"
+  />
+</ui-page-header>
+
+@if (isLoading()) {
+  <ui-grid container>
+    @for (item of [1, 2, 3, 4]; track item) {
+      <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-6">
+        <ui-skeleton height="120px" />
+      </ui-grid>
+    }
+  </ui-grid>
+} @else {
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="file-text"
+        label="Inquiries (quoted)"
+        [value]="(data()?.inquiries || 0) + ' (' + (data()?.inquiriesQuoted || 0) + ')'"
+        color="blue"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="trending-up"
+        label="Inquiry to quotation"
+        [value]="(data()?.inquiryToQuotePercent || 0 | number: '1.1-1') + '%'"
+        color="blue"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="shield-check"
+        label="Quotations accepted (of sent)"
+        [value]="(data()?.quoteAcceptPercent || 0 | number: '1.1-1') + '%'"
+        color="green"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="refresh-cw"
+        label="Avg. proposal rounds"
+        [value]="(data()?.averageProposalRounds || 0 | number: '1.1-1') + ''"
+        color="orange"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="calendar"
+        label="Bookings (delivered)"
+        [value]="(data()?.bookings || 0) + ' (' + (data()?.bookingsDelivered || 0) + ')'"
+        color="blue"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="circle-x"
+        label="Bookings cancelled or lost"
+        [value]="(data()?.bookingsCancelled || 0) + ''"
+        color="orange"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="philippine-peso"
+        label="Delivered revenue"
+        [value]="(data()?.deliveredRevenue || 0 | currencyFormat) ?? '0'"
+        color="green"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="file-text"
+        label="Bookings with no quotation"
+        [value]="(data()?.bookingsWithoutQuotation || 0) + ''"
+        color="orange"
+      />
+    </ui-grid>
+  </ui-grid>
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="Inquiry to delivery" icon="chart-column" iconColor="blue">
+        <ui-chart
+          type="bar"
+          [data]="funnelChartData()"
+          [options]="barOptions"
+          style="height: 300px"
+        />
+      </ui-dashboard-card>
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="Time in each status" icon="clock" iconColor="blue">
+        <ui-data-table [value]="data()?.stageTimes || []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Board</th>
+              <th>Status</th>
+              <th>Moves</th>
+              <th>Average (h)</th>
+              <th>Median (h)</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>{{ row.board }}</td>
+              <td><ui-badge [value]="row.status" [severity]="statusSeverity(row.status)" /></td>
+              <td>{{ row.moves | number }}</td>
+              <td>{{ row.averageHours | number: "1.1-1" }}</td>
+              <td>{{ row.medianHours | number: "1.1-1" }}</td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+      </ui-dashboard-card>
+    </ui-grid>
+  </ui-grid>
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="Rows by status" icon="table" iconColor="blue">
+        <ui-data-table [value]="data()?.statusCounts || []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Board</th>
+              <th>Status</th>
+              <th>Rows</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>{{ row.board }}</td>
+              <td><ui-badge [value]="row.status" [severity]="statusSeverity(row.status)" /></td>
+              <td>{{ row.count | number }}</td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+      </ui-dashboard-card>
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card
+        title="Lost, declined and cancelled reasons"
+        icon="circle-x"
+        iconColor="blue"
+      >
+        <ui-data-table [value]="data()?.reasons || []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Board</th>
+              <th>Reason</th>
+              <th>Rows</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>{{ row.board }}</td>
+              <td>{{ row.reason }}</td>
+              <td>{{ row.count | number }}</td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+      </ui-dashboard-card>
+    </ui-grid>
+  </ui-grid>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="By client" icon="users" iconColor="blue">
+      <ui-data-table [value]="data()?.clients || []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Client</th>
+            <th>Inquiries</th>
+            <th>Quotations</th>
+            <th>Bookings</th>
+            <th>Delivered</th>
+            <th>Revenue</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.client }}</td>
+            <td>{{ row.inquiries | number }}</td>
+            <td>{{ row.quotations | number }}</td>
+            <td>{{ row.bookings | number }}</td>
+            <td>{{ row.delivered | number }}</td>
+            <td>{{ row.revenue | currencyFormat }}</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Waiting 3+ days in an open status" icon="clock" iconColor="orange">
+      <ui-data-table [value]="data()?.stuck || []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Board</th>
+            <th>Row</th>
+            <th>Ref</th>
+            <th>Status</th>
+            <th>Since</th>
+            <th>Days</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.board }}</td>
+            <td>{{ row.name }}</td>
+            <td>{{ row.referenceNumber }}</td>
+            <td><ui-badge [value]="row.status" [severity]="statusSeverity(row.status)" /></td>
+            <td>{{ row.since | date: "mediumDate" }}</td>
+            <td>{{ row.days | number: "1.0-1" }}</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Rows to fix on Monday" icon="circle-x" iconColor="orange">
+      <ui-data-table [value]="data()?.problems || []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Board</th>
+            <th>Row</th>
+            <th>Ref</th>
+            <th>Problem</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.board }}</td>
+            <td>{{ row.name }}</td>
+            <td>{{ row.referenceNumber }}</td>
+            <td>{{ row.note }}</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <ui-dashboard-card title="Sync health" icon="refresh-cw" iconColor="blue">
+    <ui-data-table [value]="data()?.boards || []" [paginator]="false">
+      <ng-template #header>
+        <tr>
+          <th>Board</th>
+          <th>Rows</th>
+          <th>Last synced</th>
+          <th>Last error</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>{{ row.board }}</td>
+          <td>{{ row.rows | number }}</td>
+          <td>{{ row.lastSyncedAt | date: "medium" }}</td>
+          <td>
+            @if (row.lastError) {
+              <ui-badge [value]="row.lastError" severity="danger" />
+            } @else {
+              <ui-badge value="OK" severity="success" />
+            }
+          </td>
+        </tr>
+      </ng-template>
+    </ui-data-table>
+  </ui-dashboard-card>
+}
