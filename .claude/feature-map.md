@@ -681,6 +681,31 @@ columns on CCL OPS - DISPATCH. **Not a new entity**: a fill-up is a `TruckExpens
 - API/UI: `FuelCardsController.cs` (providers, sync, transaction review queue), `Jobs/FuelCardSyncJob.cs`, `tms-portal/pages/fuel-cards/`
 - **Trap**: `FuelCard` has no endpoints by design - it's an internal card→truck mapping table written by `FuelCardSyncService` and `AssignFuelCardTransactionTruckHandler`. It looks orphaned; deleting it breaks both
 
+### Monday sync (CCL Sales & Booking boards)
+
+Staff keep working on five Monday boards (Accounts, Inquiries, Quotations, Tariffs, Bookings); TrackWise
+copies every row, logs each status change, issues the reference numbers and writes them back. Board ids
+come from config (`MondaySync` section, one entry per tenant); column ids are a contract with the board
+build script `Documents\monday-export\ccl-sync\build_boards.py` (`MondayBoardSchema.cs`).
+
+- Domain: `Entities/Monday/` (`MondayItem` = the row copy, `MondayStatusChange` = the status log,
+  `MondayBoardSync` = catch-up cursor + health); enums `MondayBoardKind`, `MondayChangeSource`
+- Application: `Modules/Integrations/Monday/` - `Services/MondaySyncService` (upsert, status log,
+  numbering CCL-INQ / SLC-RFVQ / BKN-RFV, booking price from its linked tariff line, write-back of
+  `tw_ref`/`tw_sync`/`tw_note`/`b_price` only where Monday differs), `Commands/ProcessMondayWebhook`
+  (secret check + challenge echo, then enqueues `SyncMondayItem`), `SyncMondayBoards` (Sync now);
+  report `Modules/Platform/Reports/Queries/CclPipeline/`
+- Abstractions: `Application.Abstractions/Integrations/Monday/` (`IMondayClient`, `MondaySyncOptions`)
+- Infrastructure: `Infrastructure.Integrations.Monday/MondayClient.cs` (GraphQL, API-Version 2025-10)
+- API/UI: `WebhookController` `POST /webhooks/monday/{tenantId}/{secret}`, `ReportController`
+  `GET /reports/ccl-pipeline` + `POST /reports/ccl-pipeline/sync`, `Jobs/MondaySyncJob.cs` (activity-log
+  catch-up, `MondaySync:CatchUpCron`, not scheduled without a token), `tms-portal/pages/reports/ccl-pipeline-report/`
+- **Trap**: Monday doesn't sign webhooks made with an account token, so the secret is the last URL
+  segment; `ExceptionHandlingMiddleware.RedactSecretPath` keeps it out of the request log
+- **Trap**: a webhook body is never trusted - the row is re-read. A status change seen first by a
+  webhook is logged at "now" and replaced by the activity log's exact time and author on the next catch-up
+- Tests: `Application.Tests/Monday/`
+
 ### Accounting sync (QBO)
 
 - Domain: `Entities/Accounting/` (`AccountingProviderConfiguration`, `QboEntityMapping`)

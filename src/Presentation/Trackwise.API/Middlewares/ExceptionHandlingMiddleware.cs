@@ -2,6 +2,7 @@ using System.Text.Json;
 using FluentValidation;
 using Trackwise.Shared.Models;
 using Serilog;
+using Serilog.Events;
 
 namespace Trackwise.API.Middlewares;
 
@@ -105,6 +106,18 @@ public static class ExceptionHandlingMiddlewareExtensions
         return builder.UseMiddleware<ExceptionHandlingMiddleware>();
     }
 
+    internal static string RedactSecretPath(string path)
+    {
+        const string mondayWebhook = "/webhooks/monday/";
+        if (!path.StartsWith(mondayWebhook, StringComparison.OrdinalIgnoreCase))
+        {
+            return path;
+        }
+
+        var lastSlash = path.LastIndexOf('/');
+        return lastSlash > mondayWebhook.Length - 1 ? path[..(lastSlash + 1)] + "***" : path;
+    }
+
     /// <summary>
     /// Configures Serilog request logging with error response details enrichment.
     /// </summary>
@@ -114,6 +127,15 @@ public static class ExceptionHandlingMiddlewareExtensions
         {
             options.MessageTemplate =
                 "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms";
+
+            // Monday's webhook URL carries its secret as the last path segment; keep it out of the logs.
+            options.GetMessageTemplateProperties = (httpContext, requestPath, elapsedMs, statusCode) =>
+            [
+                new LogEventProperty("RequestMethod", new ScalarValue(httpContext.Request.Method)),
+                new LogEventProperty("RequestPath", new ScalarValue(RedactSecretPath(requestPath))),
+                new LogEventProperty("StatusCode", new ScalarValue(statusCode)),
+                new LogEventProperty("Elapsed", new ScalarValue(elapsedMs))
+            ];
 
             options.GetLevel = (httpContext, elapsed, ex) =>
             {

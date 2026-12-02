@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\Infrastructure\Trackwise.Infrastructure.Communications\Trackwise.Infrastructure.Communications.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Trackwise.Infrastructure.Documents\Trackwise.Infrastructure.Documents.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Trackwise.Infrastructure.Integrations.Accounting\Trackwise.Infrastructure.Integrations.Accounting.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\Trackwise.Infrastructure.Integrations.Monday\Trackwise.Infrastructure.Integrations.Monday.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Trackwise.Infrastructure.Integrations.Eld\Trackwise.Infrastructure.Integrations.Eld.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Trackwise.Infrastructure.Integrations.LoadBoard\Trackwise.Infrastructure.Integrations.LoadBoard.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Trackwise.Infrastructure.Payments\Trackwise.Infrastructure.Payments.csproj" />

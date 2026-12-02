@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Trackwise.Application.Modules.Compliance.Eld.Commands;
+using Trackwise.Application.Modules.Integrations.Monday.Commands;
 using Trackwise.Application.Modules.Integrations.Webhooks.Commands;
 using Trackwise.Shared.Models;
 
@@ -52,6 +53,31 @@ public class WebhookController(IMediator mediator) : ControllerBase
         return result.ErrorCode == ErrorCodes.WebhookRejected
             ? Unauthorized()
             : StatusCode(StatusCodes.Status500InternalServerError);
+    }
+
+    /// <summary>
+    /// Monday.com change events from the CCL Sales &amp; Booking boards. The secret path segment is
+    /// the only check Monday allows for webhooks made with an account token; the row itself is
+    /// always re-read from Monday. Answers Monday's handshake by echoing its challenge.
+    /// </summary>
+    [HttpPost("monday/{tenantId:guid}/{secret}", Name = "ProcessMondayWebhook")]
+    public async Task<IActionResult> Monday(Guid tenantId, string secret)
+    {
+        var requestBodyJson = await new StreamReader(HttpContext.Request.Body).ReadToEndAsync();
+
+        var result = await mediator.Send(new ProcessMondayWebhookCommand
+        {
+            TenantId = tenantId,
+            Secret = secret,
+            RawBody = requestBodyJson
+        });
+
+        if (!result.IsSuccess)
+        {
+            return Unauthorized();
+        }
+
+        return result.Value?.Challenge is { } challenge ? Ok(new { challenge }) : Ok();
     }
 
     /// <summary>

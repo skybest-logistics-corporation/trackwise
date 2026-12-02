@@ -113,6 +113,18 @@ export const reportsRoutes: Routes = [
         },
       },
       {
+        path: "ccl-pipeline",
+        loadComponent: () =>
+          import("./ccl-pipeline-report/ccl-pipeline-report").then(
+            (m) => m.CclPipelineReportComponent,
+          ),
+        canActivate: [authGuard],
+        data: {
+          breadcrumb: "CCL Sales & Bookings",
+          permission: Permission.Stat.View,
+        },
+      },
+      {
         path: "rate-offers",
         loadComponent: () =>
           import("./rate-offers-report/rate-offers-report").then(
