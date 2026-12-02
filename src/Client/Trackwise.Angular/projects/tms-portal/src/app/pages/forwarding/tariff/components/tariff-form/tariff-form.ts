@@ -13,15 +13,20 @@ import { RouterLink } from "@angular/router";
 import {
   freightModeOptions,
   serviceLevelOptions,
+  tariffDirectionOptions,
   truckTonnageClassOptions,
   truckTypeOptions,
 } from "@trackwise/shared/api/enums";
-import type {
-  CustomerDto,
-  FreightMode,
-  ServiceLevel,
-  TruckTonnageClass,
-  TruckType,
+import {
+  Api,
+  getCarriers,
+  type CarrierDto,
+  type CustomerDto,
+  type FreightMode,
+  type ServiceLevel,
+  type TariffDirection,
+  type TruckTonnageClass,
+  type TruckType,
 } from "@trackwise/shared/api/generated";
 import {
   Alert,
@@ -32,13 +37,19 @@ import {
   Surface,
   Typography,
   UiButton,
+  UiCheckboxField,
   UiDateField,
+  UiDialog,
   UiFormField,
   UiSelectField,
   UiTextField,
   ValidatedForm,
 } from "@trackwise/shared/ui";
 import { ContainerTypeOptionsService, ToastService } from "@/core/services";
+import {
+  CarrierForm,
+  type SavedCarrierEvent,
+} from "@/shared/components/domain-forms/carrier-form/carrier-form";
 import { SearchCustomer } from "@/shared/components/search";
 
 const TRUCK_TYPE_MODES: readonly FreightMode[] = ["reefer", "trucking"];
@@ -49,6 +60,7 @@ const hasTruckType = (mode: FreightMode | null): boolean =>
 const hasTonnageClass = (mode: FreightMode | null): boolean => mode === "reefer";
 
 export interface TariffFormValue {
+  direction: TariffDirection;
   name: string;
   mode: FreightMode;
   serviceLevel: ServiceLevel;
@@ -59,14 +71,16 @@ export interface TariffFormValue {
   containerTypeId?: string | null;
   currency: string;
   effectiveFrom: string;
+  effectiveTo?: string | null;
   carrierId?: string | null;
-  carrier?: unknown | null;
+  autoSyncWithSource: boolean;
   contractRef?: string | null;
   customerId?: string | null;
   customerName?: string | null;
 }
 
 interface TariffFormModel {
+  direction: TariffDirection | null;
   name: string;
   mode: FreightMode | null;
   serviceLevel: ServiceLevel | null;
@@ -77,12 +91,15 @@ interface TariffFormModel {
   containerTypeId: string | null;
   currency: string;
   effectiveFrom: Date | null;
-  carrier: unknown | null;
+  effectiveTo: Date | null;
+  carrierId: string | null;
+  autoSyncWithSource: boolean;
   contractRef: string;
   customer: CustomerDto | null;
 }
 
 const EMPTY: TariffFormModel = {
+  direction: "sell",
   name: "",
   mode: null,
   serviceLevel: null,
@@ -93,7 +110,9 @@ const EMPTY: TariffFormModel = {
   containerTypeId: null,
   currency: "PHP",
   effectiveFrom: null,
-  carrier: null,
+  effectiveTo: null,
+  carrierId: null,
+  autoSyncWithSource: false,
   contractRef: "",
   customer: null,
 };
@@ -102,7 +121,7 @@ const EMPTY: TariffFormModel = {
   selector: "app-tariff-form",
   templateUrl: "./tariff-form.html",
   imports: [
-    Alert,
+    UiDialog,
     FormField,
     FormRoot,
     Grid,
@@ -114,20 +133,24 @@ const EMPTY: TariffFormModel = {
     Surface,
     Typography,
     UiButton,
+    UiCheckboxField,
     UiDateField,
     UiFormField,
     UiSelectField,
     UiTextField,
     ValidatedForm,
+    CarrierForm,
   ],
 })
 export class TariffForm {
+  private readonly api = inject(Api);
   private readonly toastService = inject(ToastService);
   private readonly containerTypes = inject(ContainerTypeOptionsService);
 
   protected readonly truckTypes = truckTypeOptions;
   protected readonly tonnageClasses = truckTonnageClassOptions;
 
+  protected readonly directions = tariffDirectionOptions;
   protected readonly freightModes = freightModeOptions;
   protected readonly serviceLevels = serviceLevelOptions;
   protected readonly containerTypeOptions = this.containerTypes.options;
@@ -139,10 +162,27 @@ export class TariffForm {
   public readonly save = output<TariffFormValue>();
   public readonly remove = output<void>();
 
+  // --- Carrier Select & Inline Creation State ---
+  protected readonly carriers = signal<CarrierDto[]>([]);
+  protected readonly isCarriersLoading = signal(false);
+  protected readonly carrierSearch = signal("");
+
+  protected readonly createCarrierOpen = signal(false);
+  protected readonly newCarrierName = signal("");
+
+  protected readonly carrierOptions = computed(() =>
+    this.carriers().map((c) => ({
+      value: c.id,
+      label: c.code ? `${c.name} (${c.code})` : (c.name ?? c.id ?? ""),
+    })),
+  );
+
   protected readonly model = signal<TariffFormModel>({
     ...EMPTY,
   });
 
+  protected readonly isBuying = computed(() => this.model().direction === "buy");
+  protected readonly isSelling = computed(() => this.model().direction !== "buy");
   protected readonly showTruckType = computed(() => hasTruckType(this.model().mode));
   protected readonly showTonnageClass = computed(() => hasTonnageClass(this.model().mode));
   private previousMode: FreightMode | null = null;
@@ -150,16 +190,16 @@ export class TariffForm {
   protected readonly form = form(
     this.model,
     (p) => {
+      required(p.direction, {
+        message: "Direction is required.",
+      });
+
       required(p.name, {
         message: "Tariff name is required.",
       });
 
       maxLength(p.name, 200, {
         message: "Tariff name cannot exceed 200 characters.",
-      });
-
-      required(p.mode, {
-        message: "Freight mode is required.",
       });
 
       required(p.serviceLevel, {
@@ -183,6 +223,13 @@ export class TariffForm {
 
       required(p.truckType, { message: "Truck type is required." });
       required(p.tonnageClass, { message: "Tonnage class is required for Reefer." });
+
+      // Buying tariffs are scoped to a carrier; selling tariffs are scoped to an (optional) client.
+      required(p.carrierId, {
+        message: "A carrier is required for a buying tariff.",
+        when: ({ valueOf }) => valueOf(p.direction) === "buy",
+      });
+      hidden(p.carrierId, { when: ({ valueOf }) => valueOf(p.direction) !== "buy" });
     },
     {
       submission: {
@@ -196,6 +243,7 @@ export class TariffForm {
 
   constructor() {
     void this.containerTypes.load();
+    void this.loadCarriers();
 
     effect(() => {
       const initialData = this.initial();
@@ -218,6 +266,66 @@ export class TariffForm {
       this.previousMode = mode;
       untracked(() => this.applyFreightModePreset(mode));
     });
+
+    effect(() => {
+      const direction = this.model().direction;
+      if (direction !== "buy") return;
+      untracked(() => {
+        if (this.model().customer !== null || this.model().autoSyncWithSource) {
+          this.model.update((curr) => ({ ...curr, customer: null, autoSyncWithSource: false }));
+        }
+      });
+    });
+
+    effect(() => {
+      const search = this.carrierSearch().trim();
+      untracked(() => void this.loadCarriers(search));
+    });
+  }
+
+  private async loadCarriers(search = ""): Promise<void> {
+    this.isCarriersLoading.set(true);
+    try {
+      const response = await this.api.invoke(getCarriers, {
+        Search: search || undefined,
+        OnlyActive: true,
+        PageSize: 50,
+      });
+      // Supports either paginated `{ items: CarrierDto[] }` or flat `CarrierDto[]` response shapes
+      const list = response?.items ?? [];
+      this.carriers.set(list);
+    } catch {
+      this.carriers.set([]);
+    } finally {
+      this.isCarriersLoading.set(false);
+    }
+  }
+
+  protected onCreateCarrier(searchText: string): void {
+    this.newCarrierName.set(searchText.trim());
+    this.createCarrierOpen.set(true);
+  }
+
+  protected onCarrierCreated(created: SavedCarrierEvent): void {
+    // 1. Optimistically prepend to options so the select displays the label immediately
+    this.carriers.update((prev) => [
+      {
+        id: created.id,
+        name: created.name,
+        code: created.code ?? undefined,
+        type: created.type,
+      } as CarrierDto,
+      ...prev.filter((c) => c.id !== created.id),
+    ]);
+
+    // 2. Auto-select the newly created carrier on the form model
+    this.model.update((current) => ({
+      ...current,
+      carrierId: created.id,
+    }));
+
+    // 3. Close the modal
+    this.createCarrierOpen.set(false);
   }
 
   private applyFreightModePreset(mode: FreightMode | null): void {
@@ -239,32 +347,27 @@ export class TariffForm {
 
   private toFormValue(): TariffFormValue {
     const value = this.model();
+    const isBuying = value.direction === "buy";
 
     return {
+      direction: value.direction!,
       name: value.name.trim(),
       mode: value.mode!,
       serviceLevel: value.serviceLevel!,
       currency: value.currency.trim().toUpperCase(),
       effectiveFrom: this.formatLocalDate(value.effectiveFrom),
+      effectiveTo: value.effectiveTo ? this.formatLocalDate(value.effectiveTo) : null,
       originLane: value.originLane.trim() || null,
       destinationLane: value.destinationLane.trim() || null,
       truckType: this.showTruckType() ? value.truckType : null,
       tonnageClass: this.showTonnageClass() ? value.tonnageClass : null,
       containerTypeId: value.containerTypeId,
-      carrierId: this.getCarrierId(value.carrier),
-      carrier: value.carrier,
+      carrierId: value.carrierId,
+      autoSyncWithSource: isBuying ? false : value.autoSyncWithSource,
       contractRef: value.contractRef.trim() || null,
-      customerId: value.customer?.id ?? null,
-      customerName: value.customer?.name ?? null,
+      customerId: isBuying ? null : (value.customer?.id ?? null),
+      customerName: isBuying ? null : (value.customer?.name ?? null),
     };
-  }
-
-  private getCarrierId(carrier: unknown): string | null {
-    if (carrier && typeof carrier === "object" && "id" in carrier) {
-      return String((carrier as { id?: unknown }).id ?? "") || null;
-    }
-
-    return null;
   }
 
   private formatLocalDate(date: Date | null): string {
@@ -288,6 +391,8 @@ export class TariffForm {
     this.model.update((value) => ({
       ...value,
 
+      direction: src.direction !== undefined ? src.direction : value.direction,
+
       name: src.name ?? value.name,
 
       mode: src.mode !== undefined ? src.mode : value.mode,
@@ -309,9 +414,14 @@ export class TariffForm {
 
       effectiveFrom: src.effectiveFrom ? this.parseDate(src.effectiveFrom) : value.effectiveFrom,
 
-      carrier: src.carrier !== undefined ? src.carrier : value.carrier,
+      effectiveTo: src.effectiveTo ? this.parseDate(src.effectiveTo) : value.effectiveTo,
 
-      contractId: src.contractRef ?? value.contractRef,
+      carrierId: src.carrierId !== undefined ? src.carrierId : value.carrierId,
+
+      autoSyncWithSource:
+        src.autoSyncWithSource !== undefined ? src.autoSyncWithSource : value.autoSyncWithSource,
+
+      contractRef: src.contractRef ?? value.contractRef,
 
       customer: src.customerId
         ? ({ id: src.customerId, name: src.customerName ?? "" } as CustomerDto)

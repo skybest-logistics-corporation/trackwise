@@ -5,6 +5,7 @@ using Trackwise.Application.Modules.Operations.FreightForwarding.Services;
 using Trackwise.Domain.Entities;
 using Trackwise.Domain.Persistence;
 using Trackwise.Domain.Primitives.Enums;
+using Trackwise.Domain.Primitives.Enums.FreightForwarding;
 using Trackwise.Domain.Primitives.ValueObjects;
 using Trackwise.Shared.Models;
 
@@ -37,23 +38,27 @@ internal sealed class CreateQuotationHandler(
         if (branch is null)
             return Result<Guid>.Fail($"Branch with ID '{req.BranchId}' not found.");
 
-        // 2. Reference numbers must be unique per tenant (the DB index is not unique, so enforce it here
-        //    and add a unique (TenantId, ReferenceNumber) index to close the race).\
+        // 2b. Reference numbers must be unique per tenant (the DB index is not unique, so enforce it here
+        //     and add a unique (TenantId, ReferenceNumber) index to close the race).
         var referenceNumber = await referenceGenerator.NextAsync(req.FreightMode, branch.Code, ct);
 
-        // 3. Normalize and Resolve Route Stops (Multi-Drop or Point-to-Point) - lane mode only.
-        //    Reefer/Trucking quote a real stop-by-stop lane; every other mode quotes by POL/POD.
-        var isLaneMode = req.FreightMode == FreightMode.Reefer || req.FreightMode == FreightMode.Trucking;
+        // 3. Route shape follows TransportMode + ServiceScope (NOT FreightMode):
+        //      Road     → stop-by-stop lane.
+        //      Non-road → POL/POD main carriage, plus pickup/delivery doors per ServiceScope.
+        var isRoad = req.Mode == TransportMode.Road;
+        var serviceScope = isRoad ? ServiceScope.DoorToDoor : req.ServiceScope;
 
         List<RouteStopDto> stopDtos = [];
         decimal totalDistanceKm = 0m;
         Guid? pol = null;
         Guid? pod = null;
+        Guid? pickupLocationId = null;
+        Guid? deliveryLocationId = null;
 
-        if (isLaneMode)
+        if (isRoad)
         {
             if (req.Lane is null)
-                return Result<Guid>.Fail("Lane routing information is required for Reefer and Trucking freight modes.");
+                return Result<Guid>.Fail("Lane routing information is required for Road transport.");
 
             stopDtos = QuotationRouteResolver.ResolveStops(req.Lane);
             if (stopDtos.Count < 2)
@@ -71,17 +76,9 @@ internal sealed class CreateQuotationHandler(
 
             foreach (var locId in locationIds)
             {
-                if (!locations.TryGetValue(locId, out var loc) || !loc.IsActive || loc.DeletedAt.HasValue)
-                    return Result<Guid>.Fail($"Location '{locId}' is invalid, inactive, or soft-deleted.");
-
-                if (loc.MergedIntoId.HasValue)
-                    return Result<Guid>.Fail($"Location '{loc.Code}' has been merged into another site and cannot be used.");
-
-                if (loc.Type == LocationType.Zone)
-                    return Result<Guid>.Fail($"Location '{loc.Code}' is a Zone grouping. Stops must reference physical facilities or delivery points.");
-
-                if (loc.CustomerId.HasValue && loc.CustomerId.Value != req.CustomerId)
-                    return Result<Guid>.Fail($"Private Location '{loc.Code}' does not belong to Customer '{req.CustomerId}'.");
+                var usableError = QuotationLocationRules.ValidateUsable(locations[locId], req.CustomerId);
+                if (usableError is not null)
+                    return Result<Guid>.Fail(usableError);
             }
 
             // 5. Resolve Route Distance (Multi-Leg Haversine if omitted)
@@ -102,14 +99,15 @@ internal sealed class CreateQuotationHandler(
         else
         {
             if (req.Lane is not null)
-                return Result<Guid>.Fail("A route lane is not applicable to Domestic/Import/Export/Triangular freight modes.");
+                return Result<Guid>.Fail("A route lane applies to Road transport only; use pickup/delivery locations for door legs.");
 
             if (!req.PolId.HasValue || !req.PodId.HasValue)
-                return Result<Guid>.Fail("POL and POD are required for Domestic/Import/Export/Triangular freight modes.");
+                return Result<Guid>.Fail("POL and POD are required for non-road transport.");
 
             pol = req.PolId;
             pod = req.PodId;
 
+            // Main carriage terminals
             var terminalIds = new[] { pol.Value, pod.Value }.Distinct().ToList();
             var terminals = await terminalRepo.Query()
                 .Where(t => terminalIds.Contains(t.Id))
@@ -118,6 +116,44 @@ internal sealed class CreateQuotationHandler(
             var portError = QuotationRouteResolver.ValidateTerminals(pol, pod, terminals);
             if (portError is not null)
                 return Result<Guid>.Fail(portError);
+
+            // Door legs, as demanded by the service scope
+            if (serviceScope.HasOriginLeg() && !req.PickupLocationId.HasValue)
+                return Result<Guid>.Fail($"{serviceScope} requires a pickup location.");
+            if (!serviceScope.HasOriginLeg() && req.PickupLocationId.HasValue)
+                return Result<Guid>.Fail($"{serviceScope} has no origin leg; remove the pickup location.");
+
+            if (serviceScope.HasDestinationLeg() && !req.DeliveryLocationId.HasValue)
+                return Result<Guid>.Fail($"{serviceScope} requires a delivery location.");
+            if (!serviceScope.HasDestinationLeg() && req.DeliveryLocationId.HasValue)
+                return Result<Guid>.Fail($"{serviceScope} has no destination leg; remove the delivery location.");
+
+            var doorIds = new[] { req.PickupLocationId, req.DeliveryLocationId }
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .Distinct()
+                .ToList();
+
+            if (doorIds.Count > 0)
+            {
+                var doors = await locationRepo.Query()
+                    .Where(l => doorIds.Contains(l.Id))
+                    .ToDictionaryAsync(l => l.Id, ct);
+
+                var doorError = QuotationRouteResolver.ValidateLocations(doorIds, doors, req.CustomerId);
+                if (doorError is not null)
+                    return Result<Guid>.Fail(doorError);
+
+                foreach (var doorId in doorIds)
+                {
+                    var usableError = QuotationLocationRules.ValidateUsable(doors[doorId], req.CustomerId);
+                    if (usableError is not null)
+                        return Result<Guid>.Fail(usableError);
+                }
+            }
+
+            pickupLocationId = req.PickupLocationId;
+            deliveryLocationId = req.DeliveryLocationId;
         }
 
         // 6. Build the aggregate. Domain invariants throw ArgumentException / InvalidOperationException;
@@ -125,9 +161,9 @@ internal sealed class CreateQuotationHandler(
         Quotation quotation;
         try
         {
-            // Only lane modes carry a real stop-by-stop LaneTransit.
+            // Only road quotations carry a real stop-by-stop LaneTransit.
             LaneTransit? lane = null;
-            if (isLaneMode)
+            if (isRoad)
             {
                 var routeStops = stopDtos
                     .OrderBy(s => s.Sequence)
@@ -161,9 +197,8 @@ internal sealed class CreateQuotationHandler(
                     new Money { Amount = req.Cargo.DeclaredCargoValueAmount, Currency = cargoCurrency },
                     req.Cargo.RequiresActiveRefrigeration);
 
-                // 6b. The high-value approval rule is evaluated in USD. The USD value is ALWAYS computed
+                // 6b. The high-value approval rule is evaluated in PHP. The PHP value is ALWAYS computed
                 //     here, server-side. Never accept it from the client, or approval can be bypassed.
-                //     (USD cargo is derived by the domain; zero-value cargo needs no conversion.)
                 var declared = cargoSpec.DeclaredCargoValue;
                 //if (declared.Amount > 0m &&
                 //    !string.Equals(declared.Currency, "PHP", StringComparison.OrdinalIgnoreCase))
@@ -209,7 +244,10 @@ internal sealed class CreateQuotationHandler(
                 declaredCargoValuePhp: cargoValuePhp,
                 polId: pol,
                 podId: pod,
-                createdBy: currentUserService.GetUserName());
+                createdBy: currentUserService.GetUserName(),
+                serviceScope: serviceScope,
+                pickupLocationId: pickupLocationId,
+                deliveryLocationId: deliveryLocationId);
 
             // 8. Auto-price. See the rating-engine checklist: category from ChargeCode, no fxRate when
             //    currencies match, percentage bases, and the cold-chain / customs lines Submit() demands.

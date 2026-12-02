@@ -29,6 +29,7 @@ export class TariffEditComponent implements OnInit {
 
     return tariff
       ? {
+          direction: tariff.direction ?? "sell",
           name: tariff.name ?? "",
           mode: tariff.mode,
           serviceLevel: tariff.serviceLevel,
@@ -39,7 +40,9 @@ export class TariffEditComponent implements OnInit {
           containerTypeId: tariff.containerTypeId ?? null,
           currency: tariff.currency ?? "PHP",
           effectiveFrom: tariff.effectiveFrom ?? "",
+          effectiveTo: tariff.effectiveTo ?? null,
           carrierId: tariff.carrierId ?? null,
+          autoSyncWithSource: tariff.autoSyncWithSource ?? false,
           contractRef: tariff.contractRef ?? null,
           customerId: tariff.customerId ?? null,
           customerName: tariff.customerName ?? null,
@@ -64,6 +67,7 @@ export class TariffEditComponent implements OnInit {
       name: formValue.name.trim(),
       currency: formValue.currency.trim().toUpperCase(),
       effectiveFrom: formValue.effectiveFrom,
+      effectiveTo: formValue.effectiveTo ?? undefined,
       originLane: formValue.originLane ?? undefined,
       destinationLane: formValue.destinationLane ?? undefined,
       truckType: formValue.truckType ?? undefined,
@@ -71,6 +75,8 @@ export class TariffEditComponent implements OnInit {
       containerTypeId: formValue.containerTypeId ?? undefined,
       carrierId: formValue.carrierId ?? undefined,
       contractRef: formValue.contractRef ?? undefined,
+      customerId: formValue.customerId ?? undefined,
+      autoSyncWithSource: formValue.autoSyncWithSource,
     };
 
     try {

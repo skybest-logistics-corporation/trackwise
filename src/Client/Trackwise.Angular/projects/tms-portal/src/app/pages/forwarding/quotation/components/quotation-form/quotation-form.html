@@ -39,6 +39,7 @@
                       optionLabel="label"
                       optionValue="value"
                       optionGroup="group"
+                      placeholder="Select freight mode"
                     />
                   </ui-form-field>
                 </ui-grid>
@@ -97,16 +98,16 @@
           </ui-surface>
         </ui-stack>
 
-        <!-- 2. Transport & Lane Routing -->
+        <!-- 2. Transport & Routing -->
         <ui-stack tag="section" gap="3">
           <ui-stack direction="row" gap="2" align="start">
             <ui-icon name="truck" color="secondary" class="mt-1" />
             <ui-stack gap="0">
               <ui-typography variant="overline" color="secondary">
-                Transport Mode & Lane Routing
+                Transport Mode & Routing
               </ui-typography>
               <ui-typography variant="caption" color="muted">
-                Routing stops, transport methods, and operational constraints.
+                Road is routed by lane. Every other mode is port-to-port, with optional door legs.
               </ui-typography>
             </ui-stack>
           </ui-stack>
@@ -143,8 +144,8 @@
                   </ui-form-field>
                 </ui-grid>
 
-                @if (isLaneBased()) {
-                  <!-- Lane (Reefer / Trucking) -->
+                @if (isRoad()) {
+                  <!-- Road: lane -->
                   <ui-grid [size]="{ xs: 12, md: 4 }">
                     <ui-form-field label="Routing Layout" for="routingMode" [required]="true">
                       <ui-select-field
@@ -246,7 +247,24 @@
                     </ui-form-field>
                   </ui-grid>
                 } @else {
-                  <!-- Ports (all other freight modes) -->
+                  <!-- Ocean / Air / Rail / Multimodal: service scope + main carriage + door legs -->
+                  <ui-grid [size]="{ xs: 12, md: 4 }">
+                    <ui-form-field
+                      label="Service Scope"
+                      for="serviceScope"
+                      [required]="true"
+                      hint="Which legs are you quoting?"
+                    >
+                      <ui-select-field
+                        id="serviceScope"
+                        [formField]="form.serviceScope"
+                        [options]="scopeOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                      />
+                    </ui-form-field>
+                  </ui-grid>
+
                   <ui-grid [size]="{ xs: 12, md: 6 }">
                     <ui-form-field [label]="polLabel()" for="pol" [required]="true">
                       <app-search-terminal
@@ -264,13 +282,67 @@
                       />
                     </ui-form-field>
                   </ui-grid>
+
+                  @if (needsPickup()) {
+                    <ui-grid [size]="{ xs: 12, md: 6 }">
+                      <ui-form-field
+                        label="Origin Pickup (Door)"
+                        for="pickupLocationId"
+                        [required]="true"
+                        hint="Shipper / supplier address"
+                      >
+                        <ui-select-field
+                          id="pickupLocationId"
+                          [formField]="form.pickupLocationId"
+                          [options]="locationOptions()"
+                          optionLabel="label"
+                          optionValue="value"
+                          [filter]="!!model().customer"
+                          [serverSide]="true"
+                          [loading]="selectedCustomerLocationsStore.isLoading()"
+                          (filterChange)="locationSearch.set($event)"
+                          filterPlaceholder="Search locations"
+                          placeholder="Select a location"
+                          [createLabel]="model().customer ? 'Create new location' : undefined"
+                          (createNew)="onCreateLocation('pickup', $event)"
+                        />
+                      </ui-form-field>
+                    </ui-grid>
+                  }
+
+                  @if (needsDelivery()) {
+                    <ui-grid [size]="{ xs: 12, md: 6 }">
+                      <ui-form-field
+                        label="Final Delivery (Door)"
+                        for="deliveryLocationId"
+                        [required]="true"
+                        hint="Consignee warehouse / site"
+                      >
+                        <ui-select-field
+                          id="deliveryLocationId"
+                          [formField]="form.deliveryLocationId"
+                          [options]="locationOptions()"
+                          optionLabel="label"
+                          optionValue="value"
+                          [filter]="!!model().customer"
+                          [serverSide]="true"
+                          [loading]="selectedCustomerLocationsStore.isLoading()"
+                          (filterChange)="locationSearch.set($event)"
+                          filterPlaceholder="Search locations"
+                          placeholder="Select a location"
+                          [createLabel]="model().customer ? 'Create new location' : undefined"
+                          (createNew)="onCreateLocation('delivery', $event)"
+                        />
+                      </ui-form-field>
+                    </ui-grid>
+                  }
                 }
               </ui-grid>
             </ui-stack>
           </ui-surface>
         </ui-stack>
 
-        <!-- Multi-Route Stops Section -->
+        <!-- Multi-Route Stops Section (road only) -->
         @if (isMultiStop()) {
           <ui-stack tag="section" gap="3">
             <ui-stack direction="row" gap="2" align="start">
@@ -396,7 +468,7 @@
                   <ui-form-field
                     label="Declared Cargo Value"
                     for="declaredCargoValueAmount"
-                    hint="Basis for CIF insurance & ad-valorem surcharges"
+                    hint="Basis for CIF/FOB insurance & ad-valorem surcharges"
                   >
                     <ui-number-field
                       id="declaredCargoValueAmount"

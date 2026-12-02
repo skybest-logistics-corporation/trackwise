@@ -1,6 +1,3 @@
-// ─────────────────────────────────────────────
-// TariffController.cs — corrected
-// ─────────────────────────────────────────────
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +8,7 @@ using Trackwise.Application.Modules.Operations.FreightForwarding.Commands.Tariff
 using Trackwise.Application.Modules.Operations.FreightForwarding.Commands.TariffCommands.RemoveTariffRate;
 using Trackwise.Application.Modules.Operations.FreightForwarding.Commands.TariffCommands.SupersedeTariff;
 using Trackwise.Application.Modules.Operations.FreightForwarding.Commands.TariffCommands.UpdateTariff;
+using Trackwise.Application.Modules.Operations.FreightForwarding.Commands.TariffCommands.UpdateTariffRate;
 using Trackwise.Application.Modules.Operations.FreightForwarding.Queries;
 using Trackwise.Shared.Identity.Policies;
 using Trackwise.Shared.Models;
@@ -64,8 +62,7 @@ public class TariffController(IMediator mediator) : ControllerBase
             : BadRequest(ErrorResponse.FromResult(result));
     }
 
-    // Notice the "copy" route template added here
-    [HttpPost("copy", Name = "CopyTariff")] // Route: POST /tariffs/copy
+    [HttpPost("copy", Name = "CopyTariff")]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -75,7 +72,7 @@ public class TariffController(IMediator mediator) : ControllerBase
     {
         var result = await mediator.Send(request, ct);
         return result.IsSuccess
-            ? CreatedAtRoute("CopyTariff", new { id = result.Value }, result.Value)
+            ? CreatedAtRoute("GetTariffById", new { id = result.Value }, result.Value)
             : BadRequest(ErrorResponse.FromResult(result));
     }
 
@@ -111,6 +108,27 @@ public class TariffController(IMediator mediator) : ControllerBase
             : BadRequest(ErrorResponse.FromResult(result));
     }
 
+    [HttpPut("{id:guid}/rates/{rateId:guid}", Name = "UpdateTariffRate")]
+    [ProducesResponseType(typeof(TariffRateDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [Authorize(Policy = Permission.Tariff.Manage)]
+    public async Task<IActionResult> UpdateRate(
+        Guid id,
+        Guid rateId,
+        [FromBody] UpdateTariffRateCommand request,
+        CancellationToken ct)
+    {
+        request.TariffId = id;
+        request.RateId = rateId;
+        var result = await mediator.Send(request, ct);
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(ErrorResponse.FromResult(result));
+    }
+
     [HttpDelete("rates/{rateId:guid}", Name = "RemoveTariffRate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
@@ -120,10 +138,11 @@ public class TariffController(IMediator mediator) : ControllerBase
     [Authorize(Policy = Permission.Tariff.Manage)]
     public async Task<IActionResult> RemoveRate(
         Guid rateId,
-        CancellationToken ct)
+        [FromQuery] Guid? tariffId,
+        [FromQuery] bool forceUnlinkDependents = false,
+        CancellationToken ct = default)
     {
-        var request = new RemoveTariffRateCommand(rateId);
-
+        var request = new RemoveTariffRateCommand(rateId, tariffId, forceUnlinkDependents);
         var result = await mediator.Send(request, ct);
 
         return result.IsSuccess
@@ -138,10 +157,15 @@ public class TariffController(IMediator mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [Authorize(Policy = Permission.Tariff.Manage)]
-    public async Task<IActionResult> Deactivate(Guid id, [FromBody] DeactivateTariffCommand request, CancellationToken ct)
+    public async Task<IActionResult> Deactivate(
+        Guid id,
+        [FromBody] DeactivateTariffCommand? request,
+        CancellationToken ct)
     {
-        request.Id = id;
-        var result = await mediator.Send(request, ct);
+        var command = request ?? new DeactivateTariffCommand();
+        command.Id = id;
+
+        var result = await mediator.Send(command, ct);
         return result.IsSuccess
             ? NoContent()
             : BadRequest(ErrorResponse.FromResult(result));
@@ -154,10 +178,15 @@ public class TariffController(IMediator mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [Authorize(Policy = Permission.Tariff.Manage)]
-    public async Task<IActionResult> Supersede(Guid id, [FromBody] SupersedeTariffCommand request, CancellationToken ct)
+    public async Task<IActionResult> Supersede(
+        Guid id,
+        [FromBody] SupersedeTariffCommand? request,
+        CancellationToken ct)
     {
-        request.Id = id;
-        var result = await mediator.Send(request, ct);
+        var command = request ?? new SupersedeTariffCommand();
+        command.Id = id;
+
+        var result = await mediator.Send(command, ct);
         return result.IsSuccess
             ? CreatedAtRoute("GetTariffById", new { id = result.Value }, result.Value)
             : BadRequest(ErrorResponse.FromResult(result));

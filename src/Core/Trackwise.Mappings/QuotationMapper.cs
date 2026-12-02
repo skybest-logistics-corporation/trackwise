@@ -10,6 +10,7 @@ namespace Trackwise.Mappings;
 
 [Mapper]
 [UseStaticMapper(typeof(TerminalMapper))]
+[UseStaticMapper(typeof(LocationMapper))]
 public static partial class QuotationMapper
 {
     // =========================================================================
@@ -33,24 +34,26 @@ public static partial class QuotationMapper
     // UpdatedBy holds a user id on the entity. The overload below sets the display name,
     // so the id is never exposed by accident.
     [MapperIgnoreTarget(nameof(QuotationDto.UpdatedBy))]
-    // Flatten Lane properties
+    // Flatten Lane properties (Lane is null for non-road quotations, so the distance maps to 0)
     [MapProperty("Lane.TotalDistanceKm", nameof(QuotationDto.TotalDistanceKm))]
     // Flatten CargoSpec properties
     [MapProperty("CargoSpec.Commodity", nameof(QuotationDto.Commodity))]
     [MapProperty("CargoSpec.TotalWeightKg", nameof(QuotationDto.TotalWeightKg))]
     [MapProperty("CargoSpec.PalletCount", nameof(QuotationDto.PalletCount))]
     [MapProperty("CargoSpec.DeclaredCargoValue.Amount", nameof(QuotationDto.DeclaredCargoValueAmount))]
-    // NEW: the currency was previously unmapped and always came back null
     [MapProperty("CargoSpec.DeclaredCargoValue.Currency", nameof(QuotationDto.DeclaredCargoValueCurrency))]
     // Lifecycle history: names differ (Events -> Timeline) and we force chronological order.
     // UpdatedAt maps by name and goes through ToUtcOffset below.
     [MapProperty(nameof(Quotation.Events), nameof(QuotationDto.Timeline), Use = nameof(MapTimeline))]
-    // NEW: PolId, PodId, Pol and Pod map by name. Pol/Pod (Terminal -> TerminalSummaryDto)
-    // use ToTerminalSummary below, so the handler must Include() both navigations.
+    // Routing, all mapped by name:
+    //   ServiceScope, PolId, PodId, PickupLocationId, DeliveryLocationId
+    //   Pol / Pod            (Terminal -> TerminalSummaryDto, via TerminalMapper)
+    //   PickupLocation / DeliveryLocation (Location -> DoorLocationDto, via DoorLocationMapper)
+    // The handler must Include() Pol, Pod, PickupLocation and DeliveryLocation.
     public static partial QuotationDto ToDto(this Quotation entity);
 
     /// <summary>
-    /// Nested Value Object Mapper: Automatically utilized by Mapperly 
+    /// Nested Value Object Mapper: Automatically utilized by Mapperly
     /// when mapping Quotation.TemperatureSpec to QuotationDto.TemperatureSpec.
     /// </summary>
     public static partial TemperatureControlDto ToDto(this TemperatureControl entity);
@@ -72,11 +75,15 @@ public static partial class QuotationMapper
     [MapperIgnoreSource(nameof(Quotation.RejectedAt))]
     [MapperIgnoreSource(nameof(Quotation.RejectionReason))]
     [MapperIgnoreSource(nameof(Quotation.ApprovalEscalationReason))]
-    // NEW: the summary has no port fields
+    // The summary carries Mode + ServiceScope (mapped by name) but no port or door detail
     [MapperIgnoreSource(nameof(Quotation.PolId))]
     [MapperIgnoreSource(nameof(Quotation.Pol))]
     [MapperIgnoreSource(nameof(Quotation.PodId))]
     [MapperIgnoreSource(nameof(Quotation.Pod))]
+    [MapperIgnoreSource(nameof(Quotation.PickupLocationId))]
+    [MapperIgnoreSource(nameof(Quotation.PickupLocation))]
+    [MapperIgnoreSource(nameof(Quotation.DeliveryLocationId))]
+    [MapperIgnoreSource(nameof(Quotation.DeliveryLocation))]
     [MapperIgnoreTarget(nameof(QuotationSummaryDto.CustomerName))]
     [MapperIgnoreTarget(nameof(QuotationSummaryDto.CustomerEmail))]
     [MapperIgnoreTarget(nameof(QuotationSummaryDto.BranchName))]
@@ -112,9 +119,12 @@ public static partial class QuotationMapper
     // =========================================================================
 
     /// <summary>
-    /// Full Quotation overload: Injects customer name, resolved route stops, 
+    /// Full Quotation overload: Injects customer name, resolved route stops (Road only),
     /// and aggregated buying/selling line amounts.
     /// </summary>
+    /// <param name="stops">
+    /// Resolved lane stops. Pass null for non-road quotations: they have no lane, only POL/POD and door legs.
+    /// </param>
     /// <param name="updatedByName">
     /// Display name for entity.UpdatedBy (a user id). Resolve it in the handler; null shows no name.
     /// </param>
@@ -140,6 +150,7 @@ public static partial class QuotationMapper
 
     /// <summary>
     /// Summary overload: Injects customer name and pre-computed line summaries.
+    /// FreightMode, Mode and ServiceScope are mapped by name by the generated mapping.
     /// </summary>
     public static QuotationSummaryDto ToSummaryDto(
         this Quotation entity,
@@ -153,13 +164,12 @@ public static partial class QuotationMapper
         dto.BranchName = branchName;
         dto.ReferenceNumber = entity.ReferenceNumber;
         dto.LineCount = lineCount;
-        dto.FreightMode = entity.FreightMode;
         dto.TotalSellingAmount = totalSellingAmount;
         return dto;
     }
 
     /// <summary>
-    /// Line overload: Computes (or retrieves snapshotted) prices and applies 
+    /// Line overload: Computes (or retrieves snapshotted) prices and applies
     /// TariffRate/ChargeCode metadata.
     /// </summary>
     public static QuotationLineDto ToDto(

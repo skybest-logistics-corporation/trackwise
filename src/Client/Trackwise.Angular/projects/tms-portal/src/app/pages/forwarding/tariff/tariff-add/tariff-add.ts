@@ -25,6 +25,7 @@ export class TariffAddComponent {
     this.isLoading.set(true);
 
     const command: CreateTariffCommand = {
+      direction: formValue.direction,
       name: formValue.name.trim(),
       mode: formValue.mode,
       serviceLevel: formValue.serviceLevel,
@@ -35,9 +36,11 @@ export class TariffAddComponent {
       containerTypeId: formValue.containerTypeId ?? undefined,
       currency: formValue.currency.trim().toUpperCase(),
       effectiveFrom: formValue.effectiveFrom,
+      effectiveTo: formValue.effectiveTo ?? undefined,
       carrierId: formValue.carrierId ?? undefined,
       contractRef: formValue.contractRef ?? undefined,
       customerId: formValue.customerId ?? undefined,
+      autoSyncWithSource: formValue.autoSyncWithSource,
     };
 
     try {

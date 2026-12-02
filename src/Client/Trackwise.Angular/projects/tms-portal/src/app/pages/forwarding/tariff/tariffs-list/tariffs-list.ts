@@ -63,6 +63,7 @@ export class TariffsListComponent {
       Mode: filters.mode ?? undefined,
       TruckType: filters.truckType ?? undefined,
       ServiceLevel: filters.serviceLevel ?? undefined,
+      Direction: filters.direction ?? undefined,
       IsActive: filters.isActive ?? undefined,
     };
 

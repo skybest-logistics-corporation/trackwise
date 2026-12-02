@@ -345,7 +345,7 @@ export class QuotationLineForm {
   private async loadData(quotation: QuotationDto): Promise<void> {
     const [tariffsResult, chargeCodes] = await Promise.all([
       this.api.invoke(getTariffs, {
-        Mode: quotation.freightMode,
+        Direction: "sell",
         OnlyActive: true,
         PageSize: 100,
       }),
