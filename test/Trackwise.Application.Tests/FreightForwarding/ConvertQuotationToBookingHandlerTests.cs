@@ -33,6 +33,7 @@ public class ConvertQuotationToBookingHandlerTests
         tenantUow.Repository<Booking>().Returns(bookingRepo);
 
         quotationRepo.GetByIdAsync(quotation.Id, Arg.Any<CancellationToken>()).Returns(quotation);
+        quotationRepo.Query().Returns(new[] { quotation }.BuildMock());
         bookingRepo.Query().Returns(new List<Booking>().BuildMock());
 
         sut = new ConvertQuotationToBookingHandler(tenantUow, currentUserService);

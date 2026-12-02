@@ -1,4 +1,4 @@
-<ui-page-header title="Add Rate" backLink="/tariffs" />
+<ui-page-header title="Add Rate" [backLink]="'/tariffs/' + id()" />
 
 <ui-container maxWidth="md">
   @if (isLoading()) {
@@ -15,15 +15,133 @@
             <ui-stack gap="0">
               <ui-typography variant="h5" tag="h2">Rate Definition</ui-typography>
               <ui-typography variant="body-sm" color="muted">
-                Select a charge code and configure its pricing rules.
+                @if (isSellingTariff()) {
+                  Select a charge code and configure its selling price rules.
+                } @else {
+                  Select a charge code and configure the vendor's buying price rules.
+                }
               </ui-typography>
             </ui-stack>
           </ui-stack>
 
+          <!-- Link to Carrier Buying Rate (Selling tariffs only) -->
+          @if (isSellingTariff()) {
+            <ui-surface>
+              <ui-stack gap="4">
+                <ui-stack direction="row" align="center" gap="3">
+                  <ui-icon name="link" color="secondary" />
+                  <ui-stack gap="0">
+                    <ui-typography variant="h5" tag="h3">Link to Carrier Buying Rate</ui-typography>
+                    <ui-typography variant="body-sm" color="muted">
+                      Link this selling charge to a carrier buying rate. Charge code and estimated
+                      buying amount are automatically populated from the selected buying rate.
+                    </ui-typography>
+                  </ui-stack>
+                </ui-stack>
+
+                <ui-grid container spacing="4">
+                  <ui-grid [size]="{ xs: 12, md: 6 }">
+                    <ui-form-field label="Buying Tariff" for="sourceBuyTariffId">
+                      <ui-select-field
+                        id="sourceBuyTariffId"
+                        [formField]="form.sourceBuyTariffId"
+                        [options]="buyTariffOptions()"
+                        optionLabel="label"
+                        optionValue="value"
+                        placeholder="Select buying tariff"
+                        filter
+                        filterPlaceholder="Search buying tariff"
+                      />
+                    </ui-form-field>
+                  </ui-grid>
+
+                  @if (model().sourceBuyTariffId) {
+                    <ui-grid [size]="{ xs: 12, md: 6 }">
+                      <ui-form-field label="Buying Rate" for="sourceTariffRateId">
+                        <ui-select-field
+                          id="sourceTariffRateId"
+                          [formField]="form.sourceTariffRateId"
+                          [options]="sourceRateOptions()"
+                          optionLabel="label"
+                          optionValue="value"
+                          placeholder="Select buying rate"
+                          filter
+                          filterPlaceholder="Search buying rate"
+                        />
+                      </ui-form-field>
+                    </ui-grid>
+                  }
+                </ui-grid>
+
+                @if (isLinkedToSource()) {
+                  <ui-grid container spacing="4">
+                    <ui-grid [size]="{ xs: 12, md: 4 }">
+                      <ui-form-field label="Markup Type" for="markupType" [required]="true">
+                        <ui-select-field
+                          id="markupType"
+                          [formField]="form.markupType"
+                          [options]="markupTypes"
+                          optionLabel="label"
+                          optionValue="value"
+                        />
+                      </ui-form-field>
+                    </ui-grid>
+
+                    @if (model().markupType && model().markupType !== "none") {
+                      <ui-grid [size]="{ xs: 12, md: 4 }">
+                        <ui-form-field
+                          label="Markup Value"
+                          for="markupValue"
+                          [required]="true"
+                          [hint]="
+                            model().markupType === 'percentage'
+                              ? 'Percentage, e.g. 10 for +10%'
+                              : 'Fixed amount added to the buying cost'
+                          "
+                        >
+                          <ui-number-field id="markupValue" [formField]="form.markupValue" />
+                        </ui-form-field>
+                      </ui-grid>
+                    }
+
+                    <ui-grid [size]="{ xs: 12, md: 4 }">
+                      <ui-form-field
+                        label="FX Rate"
+                        for="fxRate"
+                        hint="Buying-to-selling currency factor. 1 when both tariffs share a currency."
+                      >
+                        <ui-number-field id="fxRate" [formField]="form.fxRate" />
+                      </ui-form-field>
+                    </ui-grid>
+                  </ui-grid>
+
+                  <ui-form-field
+                    label="Auto-Sync With Source"
+                    for="autoSyncWithSource"
+                    [required]="false"
+                    hint="Auto-sync the selling price from the buying rate whenever it changes"
+                  >
+                    <ui-checkbox-field
+                      id="autoSyncWithSource"
+                      [formField]="form.autoSyncWithSource"
+                    />
+                  </ui-form-field>
+                }
+              </ui-stack>
+            </ui-surface>
+          }
+
+          <hr class="border-border opacity-50" />
+
           <!-- Core Configuration -->
           <ui-grid container spacing="4">
             <ui-grid [size]="{ xs: 12, md: 6 }">
-              <ui-form-field label="Charge Code" for="chargeCodeId" [required]="true">
+              <ui-form-field
+                label="Charge Code"
+                for="chargeCodeId"
+                [required]="!isLinkedToSource()"
+                [hint]="isLinkedToSource() ? 'Inherited from the linked buying rate' : ''"
+              >
                 <ui-select-field
                   id="chargeCodeId"
                   [formField]="form.chargeCodeId"
@@ -34,13 +152,15 @@
                   filter
                   filterPlaceholder="Search charge code"
                 />
-                <a
-                  class="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium hover:underline"
-                  [routerLink]="['/tariffs', id(), 'charge-codes', 'add']"
-                >
-                  <ui-icon name="plus" size="sm" />
-                  Create Charge Code
-                </a>
+                @if (!isLinkedToSource()) {
+                  <a
+                    class="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium hover:underline"
+                    [routerLink]="['/tariffs', id(), 'charge-codes', 'add']"
+                  >
+                    <ui-icon name="plus" size="sm" />
+                    Create Charge Code
+                  </a>
+                }
               </ui-form-field>
             </ui-grid>
 
@@ -60,6 +180,8 @@
           <hr class="border-border opacity-50" />
 
           <!-- Dynamic Pricing Inputs -->
+          <!-- Selling tariffs: Est. Buying + Selling fields. Buying tariffs: the rate IS the buying price, -->
+          <!-- so there is no Est. Buying field and the amount fields are labelled "Buying". -->
           @switch (model().pricingModel) {
             @case ("percentage") {
               <ui-grid container spacing="4">
@@ -118,7 +240,7 @@
 
             @case ("breakpoint") {
               <ui-grid container spacing="4">
-                <ui-grid [size]="{ xs: 12, md: 4 }">
+                <ui-grid [size]="{ xs: 12, md: isSellingTariff() ? 4 : 6 }">
                   <ui-form-field label="Unit of Measure" for="unit" [required]="true">
                     <ui-text-field
                       id="unit"
@@ -128,22 +250,30 @@
                   </ui-form-field>
                 </ui-grid>
 
-                <ui-grid [size]="{ xs: 12, md: 4 }">
-                  <ui-form-field
-                    label="Est. Buying Base Fee"
-                    for="estimatedBuyingAmount"
-                    hint="Optional baseline vendor cost"
-                  >
-                    <ui-number-field
-                      id="estimatedBuyingAmount"
-                      [formField]="form.estimatedBuyingAmount"
-                    />
-                  </ui-form-field>
-                </ui-grid>
+                @if (isSellingTariff()) {
+                  <ui-grid [size]="{ xs: 12, md: 4 }">
+                    <ui-form-field
+                      label="Est. Buying Base Fee"
+                      for="estimatedBuyingAmount"
+                      [hint]="
+                        isLinkedToSource()
+                          ? 'Populated from linked buying rate'
+                          : 'Optional baseline vendor cost'
+                      "
+                    >
+                      <ui-number-field
+                        id="estimatedBuyingAmount"
+                        [formField]="form.estimatedBuyingAmount"
+                      />
+                    </ui-form-field>
+                  </ui-grid>
+                }
 
-                <ui-grid [size]="{ xs: 12, md: 4 }">
+                <ui-grid [size]="{ xs: 12, md: isSellingTariff() ? 4 : 6 }">
                   <ui-form-field
-                    label="Selling Base / Entry Fee"
+                    [label]="
+                      isSellingTariff() ? 'Selling Base / Entry Fee' : 'Buying Base / Entry Fee'
+                    "
                     for="baseAmount"
                     hint="Optional base charge before tiers apply"
                   >
@@ -156,7 +286,11 @@
                     label="Breakpoints (JSON)"
                     for="breakpointJson"
                     [required]="true"
-                    hint="Define tier thresholds, selling rate, and optional buyingRate"
+                    [hint]="
+                      isSellingTariff()
+                        ? 'Define tier thresholds, selling rate, and optional buyingRate'
+                        : 'Define tier thresholds and the buying rate for each tier'
+                    "
                   >
                     <div class="mb-1 flex justify-end">
                       <button
@@ -172,7 +306,7 @@
                       id="breakpointJson"
                       [formField]="form.breakpointJson"
                       [rows]="4"
-                      placeholder='[{"min": 0, "max": 500, "rate": 50, "buyingRate": 40}, {"min": 501, "rate": 40, "buyingRate": 32}]'
+                      placeholder='[{"min": 0, "max": 500, "rate": 50}, {"min": 501, "rate": 40}]'
                     />
                   </ui-form-field>
                 </ui-grid>
@@ -181,31 +315,41 @@
 
             @case ("per_unit") {
               <ui-grid container spacing="4">
-                <ui-grid [size]="{ xs: 12, md: 4 }">
-                  <ui-form-field
-                    label="Est. Buying per Unit"
-                    for="estimatedBuyingAmount"
-                    hint="Optional baseline vendor cost"
-                  >
-                    <ui-number-field
-                      id="estimatedBuyingAmount"
-                      [formField]="form.estimatedBuyingAmount"
-                    />
-                  </ui-form-field>
-                </ui-grid>
+                @if (isSellingTariff()) {
+                  <ui-grid [size]="{ xs: 12, md: 4 }">
+                    <ui-form-field
+                      label="Est. Buying per Unit"
+                      for="estimatedBuyingAmount"
+                      [hint]="
+                        isLinkedToSource()
+                          ? 'Populated from linked buying rate'
+                          : 'Optional baseline vendor cost'
+                      "
+                    >
+                      <ui-number-field
+                        id="estimatedBuyingAmount"
+                        [formField]="form.estimatedBuyingAmount"
+                      />
+                    </ui-form-field>
+                  </ui-grid>
+                }
 
-                <ui-grid [size]="{ xs: 12, md: 4 }">
+                <ui-grid [size]="{ xs: 12, md: isSellingTariff() ? 4 : 6 }">
                   <ui-form-field
-                    label="Selling Rate per Unit"
+                    [label]="isSellingTariff() ? 'Selling Rate per Unit' : 'Buying Rate per Unit'"
                     for="baseAmount"
                     [required]="true"
-                    hint="Amount billed per specified unit"
+                    [hint]="
+                      isSellingTariff()
+                        ? 'Amount billed per specified unit'
+                        : 'Amount the vendor charges per specified unit'
+                    "
                   >
                     <ui-number-field id="baseAmount" [formField]="form.baseAmount" />
                   </ui-form-field>
                 </ui-grid>
 
-                <ui-grid [size]="{ xs: 12, md: 4 }">
+                <ui-grid [size]="{ xs: 12, md: isSellingTariff() ? 4 : 6 }">
                   <ui-form-field
                     label="Unit of Measure"
                     for="unit"
@@ -221,31 +365,41 @@
             @default {
               <!-- Flat Fee Model -->
               <ui-grid container spacing="4">
-                <ui-grid [size]="{ xs: 12, md: 4 }">
-                  <ui-form-field
-                    label="Est. Buying Amount"
-                    for="estimatedBuyingAmount"
-                    hint="Optional baseline vendor cost"
-                  >
-                    <ui-number-field
-                      id="estimatedBuyingAmount"
-                      [formField]="form.estimatedBuyingAmount"
-                    />
-                  </ui-form-field>
-                </ui-grid>
+                @if (isSellingTariff()) {
+                  <ui-grid [size]="{ xs: 12, md: 4 }">
+                    <ui-form-field
+                      label="Est. Buying Amount"
+                      for="estimatedBuyingAmount"
+                      [hint]="
+                        isLinkedToSource()
+                          ? 'Populated from linked buying rate'
+                          : 'Optional baseline vendor cost'
+                      "
+                    >
+                      <ui-number-field
+                        id="estimatedBuyingAmount"
+                        [formField]="form.estimatedBuyingAmount"
+                      />
+                    </ui-form-field>
+                  </ui-grid>
+                }
 
-                <ui-grid [size]="{ xs: 12, md: 4 }">
+                <ui-grid [size]="{ xs: 12, md: isSellingTariff() ? 4 : 6 }">
                   <ui-form-field
-                    label="Selling Flat Amount"
+                    [label]="isSellingTariff() ? 'Selling Flat Amount' : 'Buying Flat Amount'"
                     for="baseAmount"
                     [required]="true"
-                    hint="Fixed fee applied in tariff currency"
+                    [hint]="
+                      isSellingTariff()
+                        ? 'Fixed fee applied in tariff currency'
+                        : 'Fixed vendor cost in tariff currency'
+                    "
                   >
                     <ui-number-field id="baseAmount" [formField]="form.baseAmount" />
                   </ui-form-field>
                 </ui-grid>
 
-                <ui-grid [size]="{ xs: 12, md: 4 }">
+                <ui-grid [size]="{ xs: 12, md: isSellingTariff() ? 4 : 6 }">
                   <ui-form-field
                     label="Unit"
                     for="unit"
@@ -259,8 +413,8 @@
             }
           }
 
-          <!-- Live Margin Indicator (Flat & Per Unit) -->
-          @if (estimatedMargin(); as margin) {
+          <!-- Live Margin Indicator (Selling tariffs only: a buying rate has no margin) -->
+          @if (isSellingTariff() ? estimatedMargin() : null; as margin) {
             <div
               class="bg-surface-alt border-border flex items-center justify-between rounded-lg border px-4 py-2.5 text-sm"
             >
@@ -289,7 +443,11 @@
               </ui-typography>
               <ui-grid container spacing="4">
                 <ui-grid [size]="{ xs: 12, md: 6 }">
-                  <ui-form-field label="Minimum Charge" for="minimum" hint="Minimum invoice floor">
+                  <ui-form-field
+                    label="Minimum Charge"
+                    for="minimum"
+                    [hint]="isSellingTariff() ? 'Minimum invoice floor' : 'Minimum vendor charge'"
+                  >
                     <ui-number-field id="minimum" [formField]="form.minimum" />
                   </ui-form-field>
                 </ui-grid>
@@ -298,7 +456,7 @@
                   <ui-form-field
                     label="Maximum Charge"
                     for="maximum"
-                    hint="Maximum invoice ceiling"
+                    [hint]="isSellingTariff() ? 'Maximum invoice ceiling' : 'Maximum vendor charge'"
                   >
                     <ui-number-field id="maximum" [formField]="form.maximum" />
                   </ui-form-field>

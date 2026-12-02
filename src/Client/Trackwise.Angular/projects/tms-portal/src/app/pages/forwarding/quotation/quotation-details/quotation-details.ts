@@ -19,7 +19,6 @@ import {
   submitQuotation,
   updateQuotationLine,
   type ConvertQuotationToBookingRequest,
-  type FreightMode,
   type QuotationDto,
   type QuotationEventType,
   type QuotationLineDto,
@@ -59,8 +58,6 @@ interface TimelineMeta {
   icon: IconName;
   color: IconColor;
 }
-
-const LANE_FREIGHT_MODES: readonly FreightMode[] = ["reefer", "trucking"];
 
 @Component({
   selector: "app-quotation-details",
@@ -147,7 +144,7 @@ export class QuotationDetailsComponent implements OnInit {
   protected readonly acceptMessage = signal("");
 
   /** Lane-based (reefer / trucking) bookings can't be dispatched without a pickup date. */
-  protected readonly isPickupDateRequired = computed(() => this.isLaneBased());
+  protected readonly isPickupDateRequired = computed(() => this.isRoad());
 
   protected readonly canApprove = computed(() =>
     this.currentPermissions.hasPermission("Permission.Quotation.Approve"),
@@ -221,12 +218,19 @@ export class QuotationDetailsComponent implements OnInit {
     return !!q && q.status !== "draft" && q.revisionNumber === q.revisions?.length;
   });
 
-  /** Reefer / Trucking quote a stop-by-stop lane; everything else quotes POL / POD. */
-  protected readonly isLaneBased = computed(() => {
-    const mode = this.quotation()?.freightMode;
-    return !!mode && LANE_FREIGHT_MODES.includes(mode);
-  });
+  protected readonly isRoad = computed(() => this.quotation()?.mode === "road");
 
+  protected readonly hasOriginLeg = computed(
+    () =>
+      !this.isRoad() &&
+      ["door_to_port", "door_to_door"].includes(this.quotation()?.serviceScope ?? ""),
+  );
+
+  protected readonly hasDestinationLeg = computed(
+    () =>
+      !this.isRoad() &&
+      ["port_to_door", "door_to_door"].includes(this.quotation()?.serviceScope ?? ""),
+  );
   protected readonly isReefer = computed(() => this.quotation()?.freightMode === "reefer");
 
   protected readonly sortedStops = computed(() =>

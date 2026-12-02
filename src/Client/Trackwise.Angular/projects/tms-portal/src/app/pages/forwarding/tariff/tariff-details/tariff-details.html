@@ -29,6 +29,12 @@
           <ui-info-item label="Mode" [value]="tariff.mode | titlecase" />
         </ui-grid>
         <ui-grid [size]="{ xs: 6, md: 3 }">
+          <ui-info-item
+            label="Direction"
+            [value]="tariff.direction === 'buy' ? 'Buy (Carrier Cost)' : 'Sell (Client Rate)'"
+          />
+        </ui-grid>
+        <ui-grid [size]="{ xs: 6, md: 3 }">
           <ui-info-item label="Service" [value]="tariff.serviceLevel | titlecase" />
         </ui-grid>
         <ui-grid [size]="{ xs: 6, md: 3 }">
@@ -41,10 +47,36 @@
           />
         </ui-grid>
         <ui-grid [size]="{ xs: 6, md: 3 }">
+          <ui-info-item
+            label="Effective To"
+            [value]="(tariff.effectiveTo | date: 'mediumDate') ?? 'Open-ended'"
+          />
+        </ui-grid>
+        <ui-grid [size]="{ xs: 6, md: 3 }">
           <ui-info-item label="Version" [value]="'v' + tariff.version" />
         </ui-grid>
         <ui-grid [size]="{ xs: 6, md: 3 }">
           <ui-info-item label="Status" [value]="tariff.isActive ? 'Active' : 'Inactive'" />
+        </ui-grid>
+        @if (tariff.direction === "buy") {
+          <ui-grid [size]="{ xs: 6, md: 3 }">
+            <ui-info-item label="Carrier" [value]="tariff.carrierName ?? '-'" />
+          </ui-grid>
+        }
+        <ui-grid [size]="{ xs: 6, md: 3 }">
+          <ui-info-item
+            label="Rates"
+            [value]="
+              (tariff.rateCount ?? 0) + ' total · ' + (tariff.linkedRateCount ?? 0) + ' linked · ' +
+              (tariff.pureSellingRateCount ?? 0) + ' pure selling'
+            "
+          />
+        </ui-grid>
+        <ui-grid [size]="{ xs: 6, md: 3 }">
+          <ui-info-item
+            label="Auto-Sync"
+            [value]="tariff.autoSyncWithSource ? 'Enabled' : 'Disabled'"
+          />
         </ui-grid>
         <ui-grid [size]="{ xs: 6, md: 3 }">
           <ui-info-item label="Origin Lane" [value]="tariff.originLane ?? '-'" />

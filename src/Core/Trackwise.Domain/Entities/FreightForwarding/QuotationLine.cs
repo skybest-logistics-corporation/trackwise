@@ -155,7 +155,7 @@ public class QuotationLine : AuditableEntity, ITenantEntity
         var sellingAmount = MarkupType switch
         {
             MarkupType.Percentage when MarkupValue != 0m => tariffSelling.Amount * (1 + MarkupValue / 100m),
-            MarkupType.Flat when MarkupValue != 0m => tariffSelling.Amount + MarkupValue,
+            MarkupType.FixedAmount when MarkupValue != 0m => tariffSelling.Amount + MarkupValue,
             _ => tariffSelling.Amount
         };
 

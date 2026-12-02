@@ -8,5 +8,6 @@ public class SupersedeTariffCommand : ICommand<Result<Guid>>
     public Guid Id { get; set; }
     public DateOnly EffectiveFrom { get; set; }
     public DateOnly? EffectiveTo { get; set; }
+    public string? ContractRef { get; set; }
     public string? Reason { get; set; }
 }

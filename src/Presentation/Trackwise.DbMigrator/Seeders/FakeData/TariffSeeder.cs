@@ -75,21 +75,36 @@ internal class TariffSeeder(ILogger<TariffSeeder> logger) : SeederBase(logger)
         foreach (var def in TariffCatalog.Tariffs)
         {
             var tariff = Tariff.Create(
-                def.FreightMode, ServiceLevel.Standard, def.Name, def.Currency,
-                def.OriginPort, def.DestinationPort,
-                null, null,
-                def.UsesContainerType ? container40?.Id : null,
-                null, today.AddMonths(-1), null);
+                direction: TariffDirection.Sell,
+                mode: def.FreightMode,
+                serviceLevel: ServiceLevel.Standard,
+                name: def.Name,
+                currency: def.Currency,
+                originLane: def.OriginPort,
+                destinationLane: def.DestinationPort,
+                truckType: null,
+                tonnageClass: null,
+                containerTypeId: def.UsesContainerType ? container40?.Id : null,
+                carrierId: null,
+                effectiveFrom: today.AddMonths(-1),
+                contractRef: null);
 
             foreach (var r in def.Rates)
             {
                 var chargeCode = byCode[r.Code];
 
                 var rate = tariff.AddRate(
-                    chargeCode.Id, r.Model, r.BaseAmount, r.Unit,
-                    r.Minimum, r.Maximum, r.FreeDays, r.RateAfterFreeDays,
-                    r.Percentage, r.PercentageBase, r.BreakpointJson,
-                    r.EstimatedBuyingAmount);
+                    chargeCodeId: chargeCode.Id,
+                    pricingModel: r.Model,
+                    baseAmount: r.BaseAmount,
+                    unit: r.Unit,
+                    minimum: r.Minimum,
+                    maximum: r.Maximum,
+                    freeDays: r.FreeDays,
+                    rateAfterFreeDays: r.RateAfterFreeDays,
+                    percentage: r.Percentage,
+                    percentageBase: r.PercentageBase,
+                    breakpointJson: r.BreakpointJson);
 
                 // Quotation pricing/validation reads rate.ChargeCode (category, currency), so attach it.
                 rate.ChargeCode = chargeCode;
@@ -98,6 +113,94 @@ internal class TariffSeeder(ILogger<TariffSeeder> logger) : SeederBase(logger)
             }
 
             await tariffRepo.AddAsync(tariff, cancellationToken);
+        }
+
+        // 4. Carrier master data + Buying (Carrier) tariffs. Each carrier gets a Buy tariff whose
+        //    BaseAmount is the carrier's contracted cost, plus a Sell tariff that links back to those
+        //    buying rates through AddLinkedRate so the AutoSync / markup source chain is exercised.
+        var carrierRepo = context.TenantUnitOfWork.Repository<Carrier>();
+        var createdCarriers = new List<Carrier>();
+
+        foreach (var carrierDef in TariffCatalog.Carriers)
+        {
+            var carrier = Carrier.Create(
+                carrierDef.Code, carrierDef.Name, carrierDef.Type,
+                carrierDef.ScacCode, carrierDef.IataCode, carrierDef.AccountNumber,
+                carrierDef.ContactEmail, carrierDef.ContactPhone);
+            await carrierRepo.AddAsync(carrier, cancellationToken);
+            createdCarriers.Add(carrier);
+        }
+
+        foreach (var carrierDef in TariffCatalog.Carriers)
+        {
+            var carrier = createdCarriers.Single(c =>
+                string.Equals(c.Code, carrierDef.Code, StringComparison.OrdinalIgnoreCase));
+
+            var buyTariff = Tariff.Create(
+                direction: TariffDirection.Buy,
+                mode: carrierDef.FreightMode,
+                serviceLevel: ServiceLevel.Standard,
+                name: $"{carrierDef.Name} Buying Tariff",
+                currency: carrierDef.Currency,
+                originLane: carrierDef.OriginPort,
+                destinationLane: carrierDef.DestinationPort,
+                truckType: null,
+                tonnageClass: null,
+                containerTypeId: carrierDef.UsesContainerType ? container40?.Id : null,
+                carrierId: carrier.Id,
+                effectiveFrom: today.AddMonths(-1),
+                contractRef: carrierDef.ContractRef);
+
+            var buyRates = new List<TariffRate>();
+            foreach (var r in carrierDef.Rates)
+            {
+                var chargeCode = byCode[r.Code];
+                var rate = buyTariff.AddRate(
+                    chargeCodeId: chargeCode.Id,
+                    pricingModel: r.Model,
+                    baseAmount: r.BaseAmount,
+                    unit: r.Unit,
+                    minimum: r.Minimum,
+                    maximum: r.Maximum,
+                    freeDays: r.FreeDays,
+                    rateAfterFreeDays: r.RateAfterFreeDays,
+                    percentage: r.Percentage,
+                    percentageBase: r.PercentageBase,
+                    breakpointJson: r.BreakpointJson);
+                rate.ChargeCode = chargeCode;
+                rate.BreakpointMode = r.BreakpointMode;
+                buyRates.Add(rate);
+            }
+
+            await tariffRepo.AddAsync(buyTariff, cancellationToken);
+
+            var sellTariff = Tariff.Create(
+                direction: TariffDirection.Sell,
+                mode: carrierDef.FreightMode,
+                serviceLevel: ServiceLevel.Standard,
+                name: $"{carrierDef.Name} Selling Tariff",
+                currency: carrierDef.Currency,
+                originLane: carrierDef.OriginPort,
+                destinationLane: carrierDef.DestinationPort,
+                truckType: null,
+                tonnageClass: null,
+                containerTypeId: carrierDef.UsesContainerType ? container40?.Id : null,
+                carrierId: null,
+                effectiveFrom: today.AddMonths(-1),
+                contractRef: null,
+                autoSyncWithSource: true);
+
+            foreach (var buyRate in buyRates)
+            {
+                var linked = sellTariff.AddLinkedRate(
+                    sourceCarrierRate: buyRate,
+                    markupType: MarkupType.Percentage,
+                    markupValue: carrierDef.MarkupPercent,
+                    autoSyncOverride: true);
+                linked.ChargeCode = buyRate.ChargeCode;
+            }
+
+            await tariffRepo.AddAsync(sellTariff, cancellationToken);
         }
 
         await context.TenantUnitOfWork.SaveChangesAsync(cancellationToken);
@@ -215,6 +318,13 @@ internal static class SeedCodes
     public const string FfDisc = "FF-DISC";
 }
 
+internal sealed record CarrierDef(
+    string Code, string Name, CarrierType Type, FreightMode FreightMode, string Currency,
+    string? ScacCode, string? IataCode, string? AccountNumber,
+    string? ContactEmail, string? ContactPhone,
+    string? OriginPort, string? DestinationPort, bool UsesContainerType,
+    decimal MarkupPercent, IReadOnlyList<RateDef> Rates, string? ContractRef = null);
+
 internal static class TariffCatalog
 {
     private static readonly FreightMode[] Dom = [FreightMode.Domestic];
@@ -230,6 +340,54 @@ internal static class TariffCatalog
     private static readonly FreightMode[] ImpExp = [FreightMode.Import, FreightMode.Export];
     private static readonly FreightMode[] ImpExpLane = [FreightMode.Import, FreightMode.Export, FreightMode.Trucking, FreightMode.Reefer];
     private static readonly FreightMode[] AllModes = Enum.GetValues<FreightMode>();
+
+    public static readonly IReadOnlyList<CarrierDef> Carriers =
+    [
+        // Ocean: Maersk Line — Asia → Philippines import lane
+        new("MAEU", "Maersk Line", CarrierType.OceanLine, FreightMode.Import, "USD",
+            ScacCode: "MAEU", IataCode: null, AccountNumber: "MAEU-1042",
+            ContactEmail: "ocean@maersk-seed.example", ContactPhone: "+632-855-0100",
+            OriginPort: "CNSHA", DestinationPort: "PHMNL", UsesContainerType: true,
+            MarkupPercent: 15m,
+            [
+                new(SeedCodes.OceanFreight40, PricingModel.PerUnit, 1_600m, "per 40'HC"),
+                new(SeedCodes.Baf, PricingModel.PerUnit, 165m, "per container"),
+            ]),
+
+        // Ocean: CMA CGM Line — China → US export lane
+        new("CMAU", "CMA CGM Line", CarrierType.OceanLine, FreightMode.Export, "USD",
+            ScacCode: "CMAU", IataCode: null, AccountNumber: "CMAU-2031",
+            ContactEmail: "ocean@cmacgm-seed.example", ContactPhone: "+632-855-0200",
+            OriginPort: "CNSZX", DestinationPort: "USLGB", UsesContainerType: true,
+            MarkupPercent: 18m,
+            [
+                new(SeedCodes.TriFreight, PricingModel.PerUnit, 2_850m, "per 40'HC"),
+                new(SeedCodes.TriThcOrigin, PricingModel.PerUnit, 120m, "per container"),
+            ]),
+
+        // Air: DHL Global Forwarding — Manila → US export lane
+        new("DHLG", "DHL Global Forwarding", CarrierType.Airline, FreightMode.Export, "USD",
+            ScacCode: null, IataCode: "DHL", AccountNumber: "DHL-3017",
+            ContactEmail: "air@dhl-seed.example", ContactPhone: "+632-855-0300",
+            OriginPort: "PHMNL", DestinationPort: "USLAX", UsesContainerType: false,
+            MarkupPercent: 12m,
+            [
+                new(SeedCodes.AirFreight, PricingModel.Breakpoint, 4.40m, "per kg",
+                    BreakpointJson: AirBreakpoints, BreakpointMode: BreakpointMode.AllUnits),
+            ]),
+
+        // Road: Skyfreight Trucking — Manila → Batangas domestic lane
+        new("SKFT", "Skyfreight Trucking", CarrierType.Trucker, FreightMode.Domestic, "PHP",
+            ScacCode: "SKFT", IataCode: null, AccountNumber: "SKFT-4005",
+            ContactEmail: "dispatch@skyfreight-seed.example", ContactPhone: "+632-855-0400",
+            OriginPort: "PHMNL", DestinationPort: "PHBTG", UsesContainerType: false,
+            MarkupPercent: 10m,
+            [
+                new(SeedCodes.TrkLinehaul, PricingModel.Flat, 15_000m, "per trip"),
+                new(SeedCodes.TrkFuel, PricingModel.Percentage, 0m, "% of linehaul",
+                    Percentage: 8m, PercentageBase: "BAS"),
+            ]),
+    ];
 
     public static readonly IReadOnlyList<ChargeCodeDef> ChargeCodes =
     [

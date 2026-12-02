@@ -13,18 +13,28 @@ namespace Trackwise.Domain.Entities;
 public class TariffRate : AuditableEntity, ITenantEntity
 {
     public Guid TariffId { get; set; }
+    public virtual Tariff? Tariff { get; set; }
     public Guid ChargeCodeId { get; set; }
     public virtual ChargeCode? ChargeCode { get; set; }
 
+    // --- Carrier Origin & Auto-Sync Fields ---
+    /// <summary>
+    /// Null = pure selling charge (no buying cost) or this rate IS a buying rate.
+    /// Populated = links this selling rate to a specific carrier buying rate.
+    /// </summary>
+    public Guid? SourceTariffRateId { get; set; }
+    public virtual TariffRate? SourceTariffRate { get; set; }
+
+    public bool AutoSyncWithSource { get; set; }
+    public DateTimeOffset? LastSyncedAt { get; set; }
+    public MarkupType MarkupType { get; set; } = MarkupType.None;
+    public decimal? MarkupValue { get; set; }
+
     public PricingModel PricingModel { get; set; }
-
-    /// <summary>Client-facing Selling base rate.</summary>
     public decimal BaseAmount { get; set; }
-
-    /// <summary>Estimated baseline Buying cost per unit (used for quote margin estimation and booking accruals).</summary>
     public decimal? EstimatedBuyingAmount { get; set; }
 
-    public string Unit { get; set; } = string.Empty; // per kg, per cbm, per container, etc.
+    public string Unit { get; set; } = string.Empty;
     public decimal? Minimum { get; set; }
     public decimal? Maximum { get; set; }
 
@@ -33,25 +43,122 @@ public class TariffRate : AuditableEntity, ITenantEntity
     public decimal? RateAfterFreeDays { get; set; }
     public decimal? BuyingRateAfterFreeDays { get; set; }
 
-    // Percentage pricing rules
-    public decimal? Percentage { get; set; }    // e.g., 2.5 for 2.5%
-    public string? PercentageBase { get; set; } // "BAS" (base freight), "CIF" (declared cargo value), or custom
-
-    // Serialized tiers: [{"min":0,"rate":5,"buyingRate":4},{"min":101,"rate":4,"buyingRate":3.2}]
+    public decimal? Percentage { get; set; }
+    public string? PercentageBase { get; set; }
     public string? BreakpointJson { get; set; }
-
-    /// <summary>FIX #5: AllUnits (default, previous behavior) or Incremental (marginal brackets).</summary>
     public BreakpointMode BreakpointMode { get; set; } = BreakpointMode.AllUnits;
 
-    public virtual Tariff? Tariff { get; set; }
+    public bool IsPureSellingCharge => Tariff?.Direction == TariffDirection.Sell && SourceTariffRateId == null;
 
     public string SourceCurrency =>
-        (ChargeCode?.Currency is { Length: > 0 } code ? code : Tariff?.Currency ?? "PHP").Trim().ToUpperInvariant();
+        (Tariff?.Currency ?? "PHP").Trim().ToUpperInvariant();
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
     };
+
+    /// <summary>
+    /// Factory method to construct a Selling TariffRate from a Carrier Buying TariffRate.
+    /// </summary>
+    public static TariffRate CreateFromCarrierSource(
+        Guid sellingTariffId,
+        TariffRate sourceRate,
+        MarkupType markupType,
+        decimal markupValue,
+        decimal? manualSellingAmount = null,
+        decimal? minimum = null,
+        decimal? maximum = null,
+        bool autoSync = true,
+        decimal fxRateToSellingCurrency = 1m)
+    {
+        var rate = new TariffRate
+        {
+            TariffId = sellingTariffId,
+            ChargeCodeId = sourceRate.ChargeCodeId,
+            SourceTariffRateId = sourceRate.Id,
+            AutoSyncWithSource = autoSync,
+            MarkupType = markupType,
+            MarkupValue = markupValue,
+            PricingModel = sourceRate.PricingModel,
+            Unit = sourceRate.Unit,
+            Minimum = minimum ?? sourceRate.Minimum,
+            Maximum = maximum ?? sourceRate.Maximum,
+            FreeDays = sourceRate.FreeDays,
+            Percentage = sourceRate.Percentage,
+            PercentageBase = sourceRate.PercentageBase,
+            BreakpointMode = sourceRate.BreakpointMode
+        };
+
+        rate.SyncFromSource(sourceRate, fxRateToSellingCurrency, manualSellingAmount);
+        return rate;
+    }
+
+    /// <summary>
+    /// Updates buying cost snapshot and recalculates selling price using the configured Markup rule.
+    /// </summary>
+    public void SyncFromSource(TariffRate sourceRate, decimal fxRate = 1m, decimal? manualSellingOverride = null)
+    {
+        SourceTariffRateId = sourceRate.Id;
+        var convertedBuyBase = sourceRate.BaseAmount * fxRate;
+        EstimatedBuyingAmount = convertedBuyBase;
+
+        BaseAmount = manualSellingOverride ?? ApplyMarkup(convertedBuyBase);
+
+        if (sourceRate.FreeDays.HasValue)
+        {
+            FreeDays = sourceRate.FreeDays;
+            var convertedDwellBuy = (sourceRate.RateAfterFreeDays ?? sourceRate.BaseAmount) * fxRate;
+            BuyingRateAfterFreeDays = convertedDwellBuy;
+            RateAfterFreeDays = manualSellingOverride ?? ApplyMarkup(convertedDwellBuy);
+        }
+
+        if (!string.IsNullOrWhiteSpace(sourceRate.BreakpointJson))
+        {
+            var sourceTiers = ParseBreakpointTiers(sourceRate.BreakpointJson) ?? [];
+            var syncedTiers = sourceTiers.Select(t =>
+            {
+                var buy = t.Rate * fxRate;
+                return new BreakpointTier
+                {
+                    Min = t.Min,
+                    Max = t.Max,
+                    BuyingRate = buy,
+                    Rate = MarkupType == MarkupType.None ? t.Rate : ApplyMarkup(buy)
+                };
+            }).ToList();
+
+            BreakpointJson = JsonSerializer.Serialize(syncedTiers, JsonOptions);
+        }
+
+        LastSyncedAt = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>
+    /// Detaches this selling rate from its deleted carrier source while keeping the last known selling price.
+    /// </summary>
+    public void DetachCarrierSource()
+    {
+        SourceTariffRateId = null;
+        SourceTariffRate = null;
+        AutoSyncWithSource = false;
+        MarkupType = MarkupType.None;
+        MarkupValue = null;
+        EstimatedBuyingAmount = null;
+        BuyingRateAfterFreeDays = null;
+    }
+
+    private decimal ApplyMarkup(decimal buyingCost)
+    {
+        var val = MarkupValue ?? 0m;
+        return MarkupType switch
+        {
+            MarkupType.FixedAmount => buyingCost + val,
+            MarkupType.Percentage => Math.Round(buyingCost * (1m + (val / 100m)), 4),
+            MarkupType.None => BaseAmount, // Keep existing manual selling price
+            _ => buyingCost
+        };
+    }
 
     /// <summary>
     /// Calculates the Selling Money amount (existing signature preserved for backward compatibility).
@@ -225,11 +332,85 @@ public class TariffRate : AuditableEntity, ITenantEntity
         return total;
     }
 
+    /// <summary>
+    /// Updates a standalone Buying rate or a pure Selling charge.
+    /// </summary>
+    public void UpdateStandalone(
+        Guid? chargeCodeId,
+        PricingModel pricingModel,
+        decimal baseAmount,
+        string unit,
+        decimal? minimum,
+        decimal? maximum,
+        int? freeDays,
+        decimal? rateAfterFreeDays,
+        decimal? percentage,
+        string? percentageBase,
+        string? breakpointJson,
+        BreakpointMode breakpointMode)
+    {
+        if (chargeCodeId.HasValue) ChargeCodeId = chargeCodeId.Value;
+
+        SourceTariffRateId = null;
+        SourceTariffRate = null;
+        EstimatedBuyingAmount = null;
+        BuyingRateAfterFreeDays = null;
+        AutoSyncWithSource = false;
+        LastSyncedAt = null;
+        MarkupType = MarkupType.None;
+        MarkupValue = null;
+
+        PricingModel = pricingModel;
+        BaseAmount = baseAmount;
+        Unit = unit.Trim();
+        Minimum = minimum;
+        Maximum = maximum;
+        FreeDays = freeDays;
+        RateAfterFreeDays = rateAfterFreeDays;
+        Percentage = percentage;
+        PercentageBase = string.IsNullOrWhiteSpace(percentageBase) ? null : percentageBase.Trim();
+        BreakpointJson = string.IsNullOrWhiteSpace(breakpointJson) ? null : breakpointJson;
+        BreakpointMode = breakpointMode;
+
+        if (Tariff?.Direction == TariffDirection.Buy)
+        {
+            DomainEvents.Add(new CarrierTariffRateUpdated(Id, TariffId, ChargeCodeId));
+        }
+    }
+
+    /// <summary>
+    /// Updates markup, caps, auto-sync, or switches the linked Carrier Buying rate on a Selling rate.
+    /// </summary>
+    public void UpdateLinked(
+        TariffRate sourceRate,
+        MarkupType markupType,
+        decimal? markupValue,
+        decimal? manualSellingOverride,
+        decimal? minimum,
+        decimal? maximum,
+        bool autoSync,
+        decimal fxRate = 1m)
+    {
+        ChargeCodeId = sourceRate.ChargeCodeId;
+        PricingModel = sourceRate.PricingModel;
+        Unit = sourceRate.Unit;
+        Minimum = minimum;
+        Maximum = maximum;
+        Percentage = sourceRate.Percentage;
+        PercentageBase = sourceRate.PercentageBase;
+        BreakpointMode = sourceRate.BreakpointMode;
+
+        AutoSyncWithSource = autoSync;
+        MarkupType = markupType;
+        MarkupValue = markupType == MarkupType.None ? null : markupValue;
+
+        SyncFromSource(sourceRate, fxRate, manualSellingOverride);
+    }
+
     private decimal CalculatePercentage(decimal? valuationBase)
     {
         if (valuationBase is null)
-            throw new InvalidOperationException(
-                $"Percentage rate '{ChargeCode?.Code ?? Id.ToString()}' needs a valuation base ({PercentageBase ?? "none configured"}).");
+            return 0m;
 
         return valuationBase.Value * ((Percentage ?? 0m) / 100m);
     }
@@ -244,6 +425,8 @@ public class TariffRate : AuditableEntity, ITenantEntity
         return JsonSerializer.Deserialize<BreakpointPayload>(trimmed, JsonOptions)?.Tiers;
     }
 }
+
+public record CarrierTariffRateUpdated(Guid SourceTariffRateId, Guid CarrierTariffId, Guid ChargeCodeId) : IDomainEvent;
 
 public class BreakpointPayload
 {

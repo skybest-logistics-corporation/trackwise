@@ -93,7 +93,7 @@ internal sealed class QuotationRatingEngine(
                         category: precoolRate.ChargeCode?.Category ?? ChargeCategory.Accessorial,
                         serviceType: OperationalServiceType.PreCoolingAndPTI,
                         quantity: 1,
-                        markupType: MarkupType.Flat,
+                        markupType: MarkupType.FixedAmount,
                         markupValue: 0m,
                         fxRate: null,
                         notes: "Reefer Pre-Trip Inspection and thermal pull-down[cite: 1].");
@@ -118,7 +118,7 @@ internal sealed class QuotationRatingEngine(
                         category: telematicsRate.ChargeCode?.Category ?? ChargeCategory.Accessorial,
                         serviceType: OperationalServiceType.ContinuousTelematics,
                         quantity: 1,
-                        markupType: MarkupType.Flat,
+                        markupType: MarkupType.FixedAmount,
                         markupValue: 0m,
                         fxRate: null,
                         notes: "Continuous IoT temperature logger & telemetry tracking[cite: 1].");

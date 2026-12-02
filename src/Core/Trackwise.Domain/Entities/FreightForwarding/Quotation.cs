@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using FreightModeKind = Trackwise.Domain.Primitives.Enums.FreightMode;
 using Trackwise.Domain.Core;
 using Trackwise.Domain.Entities.FreightForwarding;
 using Trackwise.Domain.Primitives.Enums;
@@ -36,23 +35,42 @@ public class Quotation : AuditableEntity, ITenantEntity
     public ShipmentType ShipmentType { get; private set; }
 
     public Incoterm Incoterm { get; private set; }
+
+    // ── Routing ──────────────────────────────────────────────────────────────
+    // Route shape is driven by TransportMode + ServiceScope, NOT by FreightMode:
+    //   Road                           → Lane (point-to-point or multi-stop); no POL/POD, no door legs.
+    //   Ocean/Air/Rail/Multimodal      → POL/POD (main carriage) always required, plus
+    //                                    PickupLocation / DeliveryLocation as the ServiceScope demands.
+
     /// <summary>
-    /// Route lane. Only applicable to Reefer and Trucking freight modes, which drive a real
-    /// stop-by-stop truck route; everything else quotes by Port of Loading / Port of Discharge.
+    /// Which legs are being sold. Road quotations are always DoorToDoor (normalized);
+    /// for other modes it decides whether pickup and/or delivery locations are required.
     /// </summary>
+    public ServiceScope ServiceScope { get; private set; }
+
+    /// <summary>Route lane. Only applicable to Road transport.</summary>
     public LaneTransit? Lane { get; private set; }
-    /// <summary>Port of Loading - only applicable to the non-lane (Domestic / Import / Export / Triangular) modes.</summary>
-    /// <summary>Port of Loading - only for the non-lane (Domestic / Import / Export / Triangular) modes.</summary>
+
+    /// <summary>Port / airport of loading. Required for non-road transport.</summary>
     public Guid? PolId { get; private set; }
     public virtual Terminal? Pol { get; private set; }
 
-    /// <summary>Port of Discharge - only for the non-lane modes.</summary>
+    /// <summary>Port / airport of discharge. Required for non-road transport.</summary>
     public Guid? PodId { get; private set; }
     public virtual Terminal? Pod { get; private set; }
+
+    /// <summary>Origin door (shipper/supplier). Non-road only; required when ServiceScope has an origin leg.</summary>
+    public Guid? PickupLocationId { get; private set; }
+    public virtual Location? PickupLocation { get; private set; }
+
+    /// <summary>Destination door (consignee warehouse). Non-road only; required when ServiceScope has a destination leg.</summary>
+    public Guid? DeliveryLocationId { get; private set; }
+    public virtual Location? DeliveryLocation { get; private set; }
+
     public CargoSpecification? CargoSpec { get; private set; }
 
     /// <summary>
-    /// FIX #3: declared cargo value converted to USD by the application layer (FX lives outside the domain).
+    /// Declared cargo value in PHP, converted by the application layer (FX lives outside the domain).
     /// The approval rule uses this instead of comparing raw amounts across currencies.
     /// </summary>
     public decimal? DeclaredCargoValuePhp { get; private set; }
@@ -101,11 +119,16 @@ public class Quotation : AuditableEntity, ITenantEntity
         decimal? declaredCargoValuePhp = null,
         Guid? polId = null,
         Guid? podId = null,
-        string? createdBy = null)
+        string? createdBy = null,
+        ServiceScope serviceScope = ServiceScope.PortToPort,
+        Guid? pickupLocationId = null,
+        Guid? deliveryLocationId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(referenceNumber);
         ArgumentException.ThrowIfNullOrWhiteSpace(currency);
-        ValidateRouting(freightMode, lane, polId, podId);
+
+        serviceScope = NormalizeScope(mode, serviceScope);
+        ValidateRouting(mode, serviceScope, lane, polId, podId, pickupLocationId, deliveryLocationId);
         ValidateTemperatureRequirements(cargoSpec, tempSpec);
 
         var quotation = new Quotation
@@ -121,9 +144,12 @@ public class Quotation : AuditableEntity, ITenantEntity
             FreightMode = freightMode,
             ShipmentType = shipmentType,
             Incoterm = incoterm,
+            ServiceScope = serviceScope,
             Lane = lane,
             PolId = polId,
             PodId = podId,
+            PickupLocationId = pickupLocationId,
+            DeliveryLocationId = deliveryLocationId,
             CargoSpec = cargoSpec,
             DeclaredCargoValuePhp = declaredCargoValuePhp,
             TemperatureSpec = tempSpec,
@@ -150,8 +176,8 @@ public class Quotation : AuditableEntity, ITenantEntity
             throw new ArgumentOutOfRangeException(nameof(revisionNumber), "A revision number must be greater than the current revision.");
 
         // The source already passed Create/UpdateDetails, so routing and temperature rules
-        // are copied as-is rather than re-validated. Lane is null for POL/POD modes,
-        // PolId/PodId are null for lane modes; each is copied only when present.
+        // are copied as-is rather than re-validated. Lane is null for non-road modes;
+        // POL/POD/pickup/delivery are null for road; each is copied only when present.
         var revision = new Quotation
         {
             CustomerId = CustomerId,
@@ -166,9 +192,12 @@ public class Quotation : AuditableEntity, ITenantEntity
             FreightMode = FreightMode,
             ShipmentType = ShipmentType,
             Incoterm = Incoterm,
+            ServiceScope = ServiceScope,
             Lane = CloneLane(Lane),
             PolId = PolId,
             PodId = PodId,
+            PickupLocationId = PickupLocationId,
+            DeliveryLocationId = DeliveryLocationId,
             CargoSpec = CloneCargoSpec(CargoSpec),
             DeclaredCargoValuePhp = DeclaredCargoValuePhp,
             TemperatureSpec = CloneTemperatureSpec(TemperatureSpec),
@@ -190,7 +219,7 @@ public class Quotation : AuditableEntity, ITenantEntity
 
     private static LaneTransit? CloneLane(LaneTransit? lane)
     {
-        // A quotation with no lane (POL/POD modes) can come back from EF as an empty
+        // A quotation with no lane (non-road modes) can come back from EF as an empty
         // LaneTransit whose Stops is null, so check Stops, not just the lane itself.
         if (lane?.Stops is null || !lane.Stops.Any())
             return null;
@@ -251,13 +280,18 @@ public class Quotation : AuditableEntity, ITenantEntity
         string? notes = null,
         decimal? declaredCargoValuePhp = null,
         Guid? polId = null,
-        Guid? podId = null)
+        Guid? podId = null,
+        ServiceScope serviceScope = ServiceScope.PortToPort,
+        Guid? pickupLocationId = null,
+        Guid? deliveryLocationId = null)
     {
         if (Status != QuotationStatus.Draft)
             throw new InvalidOperationException("Details can only be changed while the quotation is in Draft status.");
 
         ArgumentException.ThrowIfNullOrWhiteSpace(currency);
-        ValidateRouting(freightMode, lane, polId, podId);
+
+        serviceScope = NormalizeScope(mode, serviceScope);
+        ValidateRouting(mode, serviceScope, lane, polId, podId, pickupLocationId, deliveryLocationId);
         ValidateTemperatureRequirements(cargoSpec, tempSpec);
 
         var newCurrency = currency.Trim().ToUpperInvariant();
@@ -267,8 +301,8 @@ public class Quotation : AuditableEntity, ITenantEntity
             throw new InvalidOperationException(
                 "Currency cannot be changed while priced lines exist. Clear the lines first.");
 
-        // Resolve before mutating so a failure leaves the aggregate untouched.
-        //var cargoValuePhp = ResolveCargoValuePhp(cargoSpec, declaredCargoValuePhp);
+        // Pickup/delivery doors are intentionally NOT part of this guard: a customer moving
+        // their delivery warehouse is a normal revision.
         if (RevisionNumber > 1 &&
             (customerId != CustomerId ||
              freightMode != FreightMode ||
@@ -287,9 +321,12 @@ public class Quotation : AuditableEntity, ITenantEntity
         FreightMode = freightMode;
         ShipmentType = shipmentType;
         Incoterm = incoterm;
+        ServiceScope = serviceScope;
         Lane = lane;
         PolId = polId;
         PodId = podId;
+        PickupLocationId = pickupLocationId;
+        DeliveryLocationId = deliveryLocationId;
         CargoSpec = cargoSpec;
         DeclaredCargoValuePhp = declaredCargoValuePhp;
         TemperatureSpec = tempSpec;
@@ -313,32 +350,6 @@ public class Quotation : AuditableEntity, ITenantEntity
         EvaluateApprovalRequirements();
     }
 
-
-    /// <summary>
-    /// USD value is taken as-is when supplied, derived when the cargo is already declared in USD,
-    /// and otherwise REQUIRED, so a PHP/EUR amount can never be mistaken for dollars.
-    /// </summary>
-    private static decimal? ResolveCargoValuePhp(CargoSpecification? spec, decimal? phpValue)
-    {
-        if (phpValue.HasValue)
-        {
-            if (phpValue.Value < 0m)
-                throw new ArgumentOutOfRangeException(nameof(phpValue), "USD cargo value cannot be negative.");
-            return phpValue;
-        }
-
-        var declared = spec?.DeclaredCargoValue;
-        if (declared is null) return null;
-
-        // Nothing declared is nothing in any currency - the caller skips the conversion for it.
-        if (declared.Amount == 0m || string.Equals(declared.Currency, "PHP", StringComparison.OrdinalIgnoreCase))
-            return declared.Amount;
-
-        throw new ArgumentException(
-            $"Cargo value is declared in {declared.Currency}; supply declaredCargoValueUsd (converted by the application layer).",
-            nameof(phpValue));
-    }
-
     private static void ValidateTemperatureRequirements(
         CargoSpecification? cargoSpec,
         TemperatureControl? temperatureSpec)
@@ -350,27 +361,56 @@ public class Quotation : AuditableEntity, ITenantEntity
         }
     }
 
-    private static void ValidateRouting(FreightMode freightMode, LaneTransit? lane, Guid? pol, Guid? pod)
-    {
-        bool isLaneMode = freightMode == FreightModeKind.Reefer || freightMode == FreightModeKind.Trucking;
+    /// <summary>Road is routed door-to-door by lane, so its scope is fixed.</summary>
+    private static ServiceScope NormalizeScope(TransportMode mode, ServiceScope scope) =>
+        mode == TransportMode.Road ? ServiceScope.DoorToDoor : scope;
 
-        if (isLaneMode)
+    /// <summary>
+    /// Route shape follows TransportMode + ServiceScope (not FreightMode):
+    ///   Road     → lane only.
+    ///   Non-road → POL/POD always, plus pickup/delivery exactly as the scope demands.
+    /// </summary>
+    private static void ValidateRouting(
+        TransportMode mode,
+        ServiceScope scope,
+        LaneTransit? lane,
+        Guid? pol,
+        Guid? pod,
+        Guid? pickup,
+        Guid? delivery)
+    {
+        if (mode == TransportMode.Road)
         {
             if (lane is null)
-                throw new ArgumentNullException(nameof(lane), "A route lane is required for Reefer and Trucking freight modes.");
-            if (pol.HasValue || pod.HasValue)
+                throw new ArgumentNullException(nameof(lane), "Road transport requires a route lane.");
+            if (pol.HasValue || pod.HasValue || pickup.HasValue || delivery.HasValue)
                 throw new ArgumentException(
-                    "POL/POD are not applicable to Reefer and Trucking freight modes; supply a route lane instead.", nameof(pol));
+                    "Road transport is routed by lane; POL/POD and pickup/delivery locations do not apply.", nameof(pol));
+            return;
         }
-        else
-        {
-            if (lane is not null)
-                throw new ArgumentException(
-                    "A route lane is not applicable to Domestic/Import/Export/Triangular freight modes; supply POL and POD instead.", nameof(lane));
-            if (!pol.HasValue || !pod.HasValue)
-                throw new ArgumentException(
-                    "POL and POD are required for Domestic/Import/Export/Triangular freight modes.", nameof(pol));
-        }
+
+        // Ocean / Air / Rail / Multimodal: the main carriage is always port-to-port.
+        if (lane is not null)
+            throw new ArgumentException(
+                "A route lane applies to Road transport only; use pickup/delivery locations for door legs.", nameof(lane));
+
+        if (!pol.HasValue || !pod.HasValue)
+            throw new ArgumentException(
+                "POL and POD are required for non-road transport.", nameof(pol));
+
+        if (scope.HasOriginLeg() != pickup.HasValue)
+            throw new ArgumentException(
+                scope.HasOriginLeg()
+                    ? $"{scope} requires a pickup location."
+                    : $"{scope} has no origin leg; remove the pickup location.",
+                nameof(pickup));
+
+        if (scope.HasDestinationLeg() != delivery.HasValue)
+            throw new ArgumentException(
+                scope.HasDestinationLeg()
+                    ? $"{scope} requires a delivery location."
+                    : $"{scope} has no destination leg; remove the delivery location.",
+                nameof(delivery));
     }
 
     private static bool HasSameRoute(LaneTransit? current, LaneTransit? updated)
@@ -387,16 +427,19 @@ public class Quotation : AuditableEntity, ITenantEntity
         .Select(stop => (stop.Sequence, stop.LocationId, stop.Type));
 
 
-    /// <summary>Refresh the USD equivalent (e.g. after an FX update) and re-run approval rules.</summary>
-    public void SetDeclaredCargoValueUsd(decimal usdValue)
+    /// <summary>
+    /// Refresh the PHP equivalent of the declared cargo value (e.g. after an FX update)
+    /// and re-run approval rules. (Method name kept for existing callers.)
+    /// </summary>
+    public void SetDeclaredCargoValueUsd(decimal phpValue)
     {
         if (Status != QuotationStatus.Draft)
             throw new InvalidOperationException("Cargo value can only be changed while the quotation is in Draft status.");
 
-        if (usdValue < 0m)
-            throw new ArgumentOutOfRangeException(nameof(usdValue), "USD cargo value cannot be negative.");
+        if (phpValue < 0m)
+            throw new ArgumentOutOfRangeException(nameof(phpValue), "Cargo value cannot be negative.");
 
-        DeclaredCargoValuePhp = usdValue;
+        DeclaredCargoValuePhp = phpValue;
         EvaluateApprovalRequirements();
     }
 
@@ -420,10 +463,12 @@ public class Quotation : AuditableEntity, ITenantEntity
 
         var effectiveBaseAmount = baseAmount ?? tariffRate.BaseAmount;
 
+        // NOTE: lines may come from several tariffs (e.g. SELL-01 + SELL-08 for a door-to-door import),
+        // so the tariff's FreightMode is deliberately NOT enforced here. Filter in the line-picker query.
         var chargeCode = tariffRate.ChargeCode;
         if (chargeCode is not null)
         {
-            // FIX #2: the category must agree with the charge code instead of being silently ignored.
+            // The category must agree with the charge code instead of being silently ignored.
             if (chargeCode.Category != category)
                 throw new ArgumentException(
                     $"Category '{category}' does not match charge code '{chargeCode.Code}' ({chargeCode.Category}).",
@@ -486,13 +531,13 @@ public class Quotation : AuditableEntity, ITenantEntity
     }
 
     public void UpdateLine(
-    Guid lineId,
-    decimal quantity,
-    decimal? baseAmount,
-    MarkupType markupType,
-    decimal markupValue,
-    decimal? fxRate,
-    string? notes)
+        Guid lineId,
+        decimal quantity,
+        decimal? baseAmount,
+        MarkupType markupType,
+        decimal markupValue,
+        decimal? fxRate,
+        string? notes)
     {
         if (Status != QuotationStatus.Draft)
             throw new InvalidOperationException("Lines can only be edited on a Draft quotation.");
@@ -503,12 +548,12 @@ public class Quotation : AuditableEntity, ITenantEntity
         line.Update(quantity, baseAmount, markupType, markupValue, fxRate, notes);
     }
 
-    // ── Pricing (FIX #1) ─────────────────────────────────────────────────────
+    // ── Pricing ──────────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Prices a line, resolving the valuation base for Percentage rates from the quotation.
-        /// Requires TariffRate (and ChargeCode) to be loaded on every line.
-        /// </summary>
+    /// <summary>
+    /// Prices a line, resolving the valuation base for Percentage rates from the quotation.
+    /// Requires TariffRate (and ChargeCode) to be loaded on every line.
+    /// </summary>
     public (Money Buying, Money Selling) PriceLine(QuotationLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -533,8 +578,8 @@ public class Quotation : AuditableEntity, ITenantEntity
     /// Resolves the monetary base (in quotation currency) for Percentage lines:
     ///   explicit line.BaseAmount  → wins
     ///   "BAS"                     → sum of buying amounts of non-percentage Base-category lines
-    ///   "CIF"                     → declared cargo value (must be in the quotation currency)
-    ///   anything else             → must be provided explicitly on the line
+    ///   "CIF" / "FOB"             → declared cargo value (must be in the quotation currency)
+    ///   anything else (CUSTOM...) → must be provided explicitly on the line
     /// Non-percentage lines return null.
     /// </summary>
     private decimal? ResolveValuationBase(QuotationLine line)
@@ -549,7 +594,7 @@ public class Quotation : AuditableEntity, ITenantEntity
         return rate.PercentageBase?.Trim().ToUpperInvariant() switch
         {
             "BAS" => BaseFreightBuying(),
-            "CIF" => CargoValueInQuotationCurrency(line),
+            "CIF" or "FOB" => CargoValueInQuotationCurrency(line),
             _ => throw new InvalidOperationException(
                 $"Line '{line.Id}' uses percentage base '{rate.PercentageBase ?? "(none)"}', which cannot be derived automatically. Set BaseAmount on the line.")
         };
@@ -565,11 +610,11 @@ public class Quotation : AuditableEntity, ITenantEntity
     {
         var value = CargoSpec?.DeclaredCargoValue
             ?? throw new InvalidOperationException(
-                $"Line '{line.Id}' uses a CIF base but the quotation has no declared cargo value.");
+                $"Line '{line.Id}' uses a CIF/FOB base but the quotation has no declared cargo value.");
 
         if (!string.Equals(value.Currency, Currency, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException(
-                $"Line '{line.Id}' uses a CIF base, but cargo is declared in {value.Currency} and the quotation is in {Currency}. Set BaseAmount on the line.");
+                $"Line '{line.Id}' uses a CIF/FOB base, but cargo is declared in {value.Currency} and the quotation is in {Currency}. Set BaseAmount on the line.");
 
         return value.Amount;
     }
@@ -578,7 +623,7 @@ public class Quotation : AuditableEntity, ITenantEntity
 
     public void EvaluateApprovalRequirements()
     {
-        // 1. High-Value Cargo rule across all modes (USD threshold, currency-safe)
+        // 1. High-Value Cargo rule across all modes (PHP threshold, currency-safe)
         //if (DeclaredCargoValuePhp > HighValueCargoThresholdPhp)
         //{
         //    RequiresSpecialApproval = true;
@@ -615,8 +660,7 @@ public class Quotation : AuditableEntity, ITenantEntity
     }
 
     /// <summary>
-    /// Submits draft quote for processing. Validates operational integrity,
-    /// auto-approves standard loads, or routes to PendingApproval if risk rules trigger.
+    /// Submits draft quote for processing. Validates operational integrity and routes to PendingApproval.
     /// </summary>
     public void Submit(string submittedBy)
     {
@@ -629,11 +673,11 @@ public class Quotation : AuditableEntity, ITenantEntity
         ValidateOperationalIntegrity();
         EvaluateApprovalRequirements();
 
-        Status = QuotationStatus.PendingApproval;
-        DomainEvents.Add(new QuotationSubmittedForApproval(Id, ApprovalEscalationReason!));
-
         var from = Status;
         Status = QuotationStatus.PendingApproval;
+
+        DomainEvents.Add(new QuotationSubmittedForApproval(
+            Id, ApprovalEscalationReason ?? "Submitted for manual review"));
         Record(QuotationEventType.Submitted, submittedBy, from);
 
         //if (RequiresSpecialApproval)
@@ -686,7 +730,7 @@ public class Quotation : AuditableEntity, ITenantEntity
         if (_lines.Count == 0)
             throw new InvalidOperationException("Cannot issue a quotation without priced lines.");
 
-        // FIX #1: snapshot with the resolved valuation base so Percentage lines lock the correct amount.
+        // Snapshot with the resolved valuation base so Percentage lines lock the correct amount.
         // Resolve ALL bases first, then snapshot, so no line's base depends on a half-snapshotted state.
         var bases = _lines.ToDictionary(l => l.Id, ResolveValuationBase);
         foreach (var line in _lines)
@@ -775,7 +819,7 @@ public class Quotation : AuditableEntity, ITenantEntity
     private void ValidateOperationalIntegrity()
     {
         // 1. Must always have at least one Base charge (Linehaul / Ocean / Air freight).
-        //    FIX #2: uses the persisted line Category, so it no longer depends on navigation properties being loaded.
+        //    Uses the persisted line Category, so it doesn't depend on navigation properties being loaded.
         if (!_lines.Any(l => l.Category == ChargeCategory.Base))
             throw new InvalidOperationException("Quote must include at least one Base linehaul/freight charge.");
 
@@ -805,7 +849,6 @@ public class Quotation : AuditableEntity, ITenantEntity
                 "Shipment requires customs brokerage, but no customs clearance line is present.");
         }
     }
-
 }
 
 public record QuotationTotals(string Currency, decimal Buying, decimal Selling)

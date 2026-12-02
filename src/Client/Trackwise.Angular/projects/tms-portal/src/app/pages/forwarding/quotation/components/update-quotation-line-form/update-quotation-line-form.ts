@@ -81,7 +81,7 @@ export class UpdateQuotationLineForm {
 
   protected readonly markupOptions: { label: string; value: MarkupType }[] = [
     { label: "Percentage", value: "percentage" },
-    { label: "Flat", value: "flat" },
+    { label: "Fixed Amount", value: "fixed_amount" },
   ];
 
   // Prefilled for a single line, blank for several. Re-seeds if `lines` changes.

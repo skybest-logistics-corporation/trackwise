@@ -23,6 +23,8 @@ public class QuotationSummaryDto
     public int LineCount { get; set; }
     public int RevisionNumber { get; set; }
     public FreightMode FreightMode { get; set; }
+    public TransportMode Mode { get; set; }
+    public ServiceScope ServiceScope { get; set; }
     public decimal TotalSellingAmount { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
@@ -52,6 +54,9 @@ public class QuotationDto
     public ShipmentType ShipmentType { get; set; }
     public Incoterm Incoterm { get; set; }
 
+    /// <summary>Which legs are quoted. Always DoorToDoor for Road.</summary>
+    public ServiceScope ServiceScope { get; set; }
+
     // Route & Stops
     public decimal TotalDistanceKm { get; set; }
     public List<RouteStopSummaryDto> Stops { get; set; } = [];
@@ -63,6 +68,12 @@ public class QuotationDto
     /// <summary>Port of Discharge id.</summary>
     public Guid? PodId { get; set; }
     public TerminalSummaryDto? Pod { get; set; }
+
+    // Door legs - non-road only, per ServiceScope
+    public Guid? PickupLocationId { get; set; }
+    public LocationDto? PickupLocation { get; set; }
+    public Guid? DeliveryLocationId { get; set; }
+    public LocationDto? DeliveryLocation { get; set; }
 
     // Cargo & Cold Chain Profile
     public string? Commodity { get; set; } = default!;

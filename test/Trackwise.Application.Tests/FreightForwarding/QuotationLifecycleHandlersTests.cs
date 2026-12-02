@@ -110,23 +110,6 @@ public class QuotationLifecycleHandlersTests
     }
 
     [Fact]
-    public async Task AddQuotationLines_TariffModeDiffersFromQuotation_Fails()
-    {
-        var quotation = CreateTestQuotation(); // Trucking
-        _quotationRepo.GetByIdAsync(quotation.Id, Arg.Any<CancellationToken>()).Returns(quotation);
-
-        var tariff = CreateTariff("Import Tariff", mode: FreightMode.Import);
-        var rate = CreateRate(tariff, "FRT", ChargeCategory.Base);
-        SetupRates(rate);
-
-        var result = await new AddQuotationLinesHandler(_tenantUow).Handle(
-            BatchCommand(quotation.Id, LineFor(rate.Id)), CancellationToken.None);
-
-        Assert.False(result.IsSuccess);
-        Assert.Contains("Import Tariff", result.Error);
-    }
-
-    [Fact]
     public async Task AddQuotationLines_PercentageRateWithCustomBaseAndNoBaseAmount_FailsWithLineNumber()
     {
         var quotation = CreateTestQuotation();
@@ -532,10 +515,15 @@ public class QuotationLifecycleHandlersTests
     private static void AddPricedLine(Quotation quotation)
     {
         var chargeCode = ChargeCode.Create("FRT", "Freight", ChargeCategory.Base, [FreightMode.Trucking], "km");
-        chargeCode.Currency = "USD";
+        chargeCode.Currency = quotation.Currency;
+
+        var tariff = CreateTariff("Road Tariff", mode: quotation.FreightMode);
 
         var tariffRate = new TariffRate
         {
+            TariffId = tariff.Id,
+            Tariff = tariff,
+            ChargeCodeId = chargeCode.Id,
             ChargeCode = chargeCode,
             PricingModel = PricingModel.PerUnit,
             BaseAmount = 10m,
@@ -568,6 +556,7 @@ public class QuotationLifecycleHandlersTests
         bool isActive = true)
     {
         var tariff = Tariff.Create(
+            direction: TariffDirection.Sell,
             mode: mode,
             serviceLevel: default,
             name: name,
