@@ -30,7 +30,6 @@ import {
 } from "@trackwise/shared/api/enums";
 import {
   Alert,
-  Grid,
   Spinner,
   Stack,
   Surface,
@@ -67,7 +66,6 @@ type DisbursementKind = "rfp" | "cash-advance" | "petty-cash";
     Alert,
     DatePipe,
     DecimalPipe,
-    Grid,
     PageHeader,
     RouterLink,
     Spinner,
@@ -107,6 +105,20 @@ export class BookingDetailsComponent implements OnInit {
 
   protected readonly truckTypeLabels = truckTypeLabels;
   protected readonly tonnageClassLabels = truckTonnageClassLabels;
+
+  protected readonly isRoad = computed(() => this.booking()?.mode === "road");
+
+  protected readonly hasOriginLeg = computed(
+    () =>
+      !this.isRoad() &&
+      ["door_to_port", "door_to_door"].includes(this.booking()?.serviceScope ?? ""),
+  );
+
+  protected readonly hasDestinationLeg = computed(
+    () =>
+      !this.isRoad() &&
+      ["port_to_door", "door_to_door"].includes(this.booking()?.serviceScope ?? ""),
+  );
 
   protected readonly tripDate = computed(() => {
     const first = this.booking()?.stops?.[0]?.windowStart;
@@ -151,9 +163,6 @@ export class BookingDetailsComponent implements OnInit {
   protected readonly isCancelled = computed(() => this.status() === "cancelled");
 
   protected readonly createTripDialogVisible = signal(false);
-  protected readonly isColdChainOrTrucking = computed(
-    () => this.booking()?.freightMode === "reefer" || this.booking()?.freightMode === "trucking",
-  );
 
   protected readonly canCancel = computed(() => this.isDraft() || this.isConfirmed());
   protected readonly canOpenWorkfile = computed(() => this.isConfirmed() || this.isInProgress());

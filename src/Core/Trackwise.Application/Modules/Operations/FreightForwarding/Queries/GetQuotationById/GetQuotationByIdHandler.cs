@@ -27,6 +27,8 @@ internal sealed class GetQuotationByIdHandler(ITenantUnitOfWork tenantUow)
                     .ThenInclude(tr => tr!.ChargeCode)
             .Include(q => q.Pod)
             .Include(q => q.Pol)
+            .Include(q => q.PickupLocation)
+            .Include(q => q.DeliveryLocation)
             .FirstOrDefaultAsync(q => q.Id == req.Id, ct);
 
         if (quotation is null)
@@ -163,6 +165,19 @@ internal sealed class GetQuotationByIdHandler(ITenantUnitOfWork tenantUow)
             Pol = quotation.Pol.ToTerminalSummary(),
             PodId = quotation.PodId,
             Pod = quotation.Pod.ToTerminalSummary(),
+            PickupLocation = quotation.PickupLocation is null ? null : new LocationDto
+            {
+                Id = quotation.PickupLocation.Id,
+                Code = quotation.PickupLocation.Code,
+                Name = quotation.PickupLocation.Name
+            },
+            DeliveryLocation = quotation.DeliveryLocation is null ? null : new LocationDto
+            {
+                Id = quotation.DeliveryLocation.Id,
+                Code = quotation.DeliveryLocation.Code,
+                Name = quotation.DeliveryLocation.Name
+            },
+            ServiceScope = quotation.ServiceScope,
             Commodity = quotation.CargoSpec?.Commodity ?? null,
             TotalWeightKg = quotation.CargoSpec?.TotalWeightKg > 0 ? quotation.CargoSpec?.TotalWeightKg : null,
             PalletCount = quotation.CargoSpec?.PalletCount > 0 ? quotation.CargoSpec?.PalletCount : null,

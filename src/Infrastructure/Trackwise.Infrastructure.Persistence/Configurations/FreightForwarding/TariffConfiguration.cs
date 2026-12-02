@@ -1,6 +1,6 @@
-using Trackwise.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Trackwise.Domain.Entities;
 
 namespace Trackwise.Infrastructure.Persistence.Configurations.FreightForwarding;
 
@@ -16,36 +16,24 @@ internal sealed class TariffConfiguration : IEntityTypeConfiguration<Tariff>
             .HasMaxLength(200)
             .IsRequired();
 
+        builder.Property(x => x.Direction)
+            .IsRequired();
+
         builder.Property(x => x.Currency)
             .HasMaxLength(3)
             .IsRequired(); // ISO 4217
 
-        builder.Property(x => x.Mode)
-            .IsRequired();
-
         builder.Property(x => x.ServiceLevel)
             .IsRequired();
+
+        builder.Property(x => x.ContractRef)
+            .HasMaxLength(100);
 
         builder.Property(x => x.OriginLane)
             .HasMaxLength(50);
 
         builder.Property(x => x.DestinationLane)
             .HasMaxLength(50);
-
-        builder.HasOne(x => x.ContainerType)
-            .WithMany()
-            .HasForeignKey(x => x.ContainerTypeId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasIndex(x => x.ContainerTypeId);
-        builder.HasOne(x => x.Customer)
-            .WithMany()
-            .HasForeignKey(x => x.CustomerId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.Property(x => x.Currency)
-            .HasMaxLength(3)
-            .IsRequired();
 
         builder.Property(x => x.EffectiveFrom)
             .IsRequired();
@@ -56,20 +44,44 @@ internal sealed class TariffConfiguration : IEntityTypeConfiguration<Tariff>
         builder.Property(x => x.Version)
             .IsRequired();
 
+        builder.Property(x => x.SupersedesTariffId)
+            .IsRequired(false);
+
         builder.Property(x => x.IsActive)
             .IsRequired();
+
+        builder.Property(x => x.AutoSyncWithSource)
+            .IsRequired()
+            .HasDefaultValue(false);
 
         builder.Property(x => x.CreatedAt)
             .IsRequired();
 
-        // SupersedesTariffId
-        builder.Property(x => x.SupersedesTariffId)
-            .IsRequired(false);
+        // Relationships
+        builder.HasOne(x => x.Carrier)
+            .WithMany(c => c.Tariffs)
+            .HasForeignKey(x => x.CarrierId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.Customer)
+            .WithMany()
+            .HasForeignKey(x => x.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.ContainerType)
+            .WithMany()
+            .HasForeignKey(x => x.ContainerTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Backing field access for encapsulated collections
+        builder.Navigation(x => x.Rates)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.Navigation(x => x.History)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // Indexes
-        builder.HasIndex(x => new { x.Name, x.Mode, x.ServiceLevel, x.CustomerId, x.IsActive })
-            .IsUnique();
-
-        // Relationships (we'll configure FKs in the infrastructure layer if needed)
+        builder.HasIndex(x => x.ContainerTypeId);
+        builder.HasIndex(x => x.CarrierId);
     }
 }

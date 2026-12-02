@@ -72,17 +72,43 @@ public partial class Booking : AuditableEntity, ITenantEntity
     public FreightMode FreightMode { get; private set; }
     public ShipmentType ShipmentType { get; private set; }
     public Incoterm Incoterm { get; private set; }
+
+    // ── Routing (mirrors Quotation) ──────────────────────────────────────────
+    //   Road                      → Lane (stop-by-stop), scheduled through its stop windows.
+    //   Ocean/Air/Rail/Multimodal → POL/POD main carriage, plus pickup/delivery doors per ServiceScope,
+    //                               scheduled through RequestedPickupAt / RequestedDeliveryAt.
+
+    /// <summary>Which legs this booking covers. Always DoorToDoor for Road.</summary>
+    public ServiceScope ServiceScope { get; private set; }
+
+    /// <summary>Route lane - Road transport only.</summary>
     public LaneTransit? Lane { get; private set; }
+
     public Guid? PolId { get; private set; }
     public virtual Terminal? Pol { get; private set; }
     public Guid? PodId { get; private set; }
     public virtual Terminal? Pod { get; private set; }
 
+    /// <summary>Origin door (non-road only; present when ServiceScope has an origin leg).</summary>
+    public Guid? PickupLocationId { get; private set; }
+    public virtual Location? PickupLocation { get; private set; }
+
+    /// <summary>Destination door (non-road only; present when ServiceScope has a destination leg).</summary>
+    public Guid? DeliveryLocationId { get; private set; }
+    public virtual Location? DeliveryLocation { get; private set; }
+
+    /// <summary>Requested door-leg dates for non-road bookings (road uses the lane's stop windows).</summary>
+    public DateTimeOffset? RequestedPickupAt { get; private set; }
+    public DateTimeOffset? RequestedDeliveryAt { get; private set; }
+
     public DateTimeOffset? RequestedPickupStart =>
-        Lane?.Stops?.FirstOrDefault(s => s.Type == StopType.Pickup)?.WindowStart;
+        Lane?.Stops?.FirstOrDefault(s => s.Type == StopType.Pickup)?.WindowStart ?? RequestedPickupAt;
 
     public DateTimeOffset? RequestedDeliveryEnd =>
-        Lane?.Stops?.LastOrDefault(s => s.Type == StopType.Dropoff)?.WindowEnd;
+        Lane?.Stops?.LastOrDefault(s => s.Type == StopType.Dropoff)?.WindowEnd ?? RequestedDeliveryAt;
+
+    /// <summary>Road bookings run as trips: they must go InProgress before completing.</summary>
+    private bool RequiresTripExecution => Mode == TransportMode.Road;
 
     public CargoSpecification? CargoSpec { get; private set; }
     public decimal? DeclaredCargoValuePhp { get; private set; }
@@ -143,6 +169,16 @@ public partial class Booking : AuditableEntity, ITenantEntity
         if (quotation.Status != QuotationStatus.Accepted)
             throw new InvalidOperationException("A booking can only be created from an Accepted quotation.");
 
+        var isRoad = quotation.Mode == TransportMode.Road;
+
+        // Total-logistics quotes mix tariffs, so take the first tariff that actually has the attribute
+        // (Base-category lines first) instead of blindly using the first line.
+        var tariffs = quotation.Lines
+            .OrderBy(l => l.Category == ChargeCategory.Base ? 0 : 1)
+            .Select(l => l.TariffRate?.Tariff)
+            .Where(t => t is not null)
+            .ToList();
+
         var bookingId = Guid.NewGuid();
         var booking = new Booking
         {
@@ -153,18 +189,29 @@ public partial class Booking : AuditableEntity, ITenantEntity
             Currency = quotation.Currency,
             QuotationId = quotation.Id,
             QuotationReference = quotation.ReferenceNumber,
-            TruckType = quotation.Lines.FirstOrDefault()?.TariffRate?.Tariff?.TruckType,
-            TonnageClass = quotation.Lines.FirstOrDefault()?.TariffRate?.Tariff?.TonnageClass,
-            ContainerType = quotation.Lines.FirstOrDefault()?.TariffRate?.Tariff?.ContainerType?.Name ?? string.Empty,
+            TruckType = tariffs.Select(t => t!.TruckType).FirstOrDefault(x => x.HasValue),
+            TonnageClass = tariffs.Select(t => t!.TonnageClass).FirstOrDefault(x => x.HasValue),
+            ContainerType = tariffs
+                .Select(t => t!.ContainerType?.Name)
+                .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? string.Empty,
             Mode = quotation.Mode,
             FreightMode = quotation.FreightMode,
             ShipmentType = quotation.ShipmentType,
             Incoterm = quotation.Incoterm,
-            Lane = IsLaneMode(quotation.FreightMode)
+            ServiceScope = quotation.ServiceScope,
+            Lane = isRoad
                 ? ApplyRequestedDates(quotation.Lane, requestedPickupDate, requestedDeliveryDate)
                 : null,
             PolId = quotation.PolId,
             PodId = quotation.PodId,
+            PickupLocationId = quotation.PickupLocationId,
+            DeliveryLocationId = quotation.DeliveryLocationId,
+            RequestedPickupAt = !isRoad && quotation.ServiceScope.HasOriginLeg()
+                ? ToUtcOffset(requestedPickupDate)
+                : null,
+            RequestedDeliveryAt = !isRoad && quotation.ServiceScope.HasDestinationLeg()
+                ? ToUtcOffset(requestedDeliveryDate)
+                : null,
             CargoSpec = quotation.CargoSpec,
             DeclaredCargoValuePhp = quotation.DeclaredCargoValuePhp,
             TemperatureSpec = quotation.TemperatureSpec,
@@ -184,8 +231,8 @@ public partial class Booking : AuditableEntity, ITenantEntity
         return booking;
     }
 
-    private static bool IsLaneMode(FreightMode freightMode) =>
-        freightMode == FreightMode.Reefer || freightMode == FreightMode.Trucking;
+    private static DateTimeOffset? ToUtcOffset(DateTime? value) =>
+        value.HasValue ? new DateTimeOffset(value.Value.ToUniversalTime()) : null;
 
     private static LaneTransit? ApplyRequestedDates(
         LaneTransit? lane,
@@ -231,8 +278,11 @@ public partial class Booking : AuditableEntity, ITenantEntity
         Record(BookingEventType.Updated, updatedBy, details: "Header updated");
     }
 
+    // ── Scheduling: lane (Road) ──────────────────────────────────────────────
+
     public void UpdateLane(LaneTransit? lane, string? updatedBy = null)
     {
+        EnsureRoadLane();
         EnsureDraft();
         ArgumentNullException.ThrowIfNull(lane);
         Lane = lane;
@@ -242,6 +292,8 @@ public partial class Booking : AuditableEntity, ITenantEntity
 
     public void Reschedule(LaneTransit newLane, string reason, string requestedBy)
     {
+        EnsureRoadLane();
+
         if (Status is not (BookingStatus.Confirmed or BookingStatus.InProgress))
             throw new InvalidOperationException(
                 "Reschedule applies to Confirmed or InProgress bookings. Use UpdateLane while Draft.");
@@ -268,6 +320,13 @@ public partial class Booking : AuditableEntity, ITenantEntity
         Record(BookingEventType.Rescheduled, requestedBy, details: reason);
     }
 
+    private void EnsureRoadLane()
+    {
+        if (Mode != TransportMode.Road)
+            throw new InvalidOperationException(
+                "Only Road bookings have a route lane. Use UpdateDoorSchedule / RescheduleDoorLegs for door legs.");
+    }
+
     private static void EnsureSameRoute(LaneTransit? current, LaneTransit? proposed)
     {
         if (current is null || proposed is null)
@@ -286,6 +345,54 @@ public partial class Booking : AuditableEntity, ITenantEntity
             throw new InvalidOperationException(
                 "Reschedule cannot change the route. Stops, order, and locations must remain the same.");
     }
+
+    // ── Scheduling: door legs (non-road) ─────────────────────────────────────
+
+    public void UpdateDoorSchedule(DateTimeOffset? pickupAt, DateTimeOffset? deliveryAt, string? updatedBy = null)
+    {
+        EnsureDraft();
+        EnsureDoorScheduleAllowed(pickupAt, deliveryAt);
+
+        RequestedPickupAt = pickupAt;
+        RequestedDeliveryAt = deliveryAt;
+        DomainEvents.Add(new BookingUpdated(Id));
+        Record(BookingEventType.Updated, updatedBy, details: "Door-leg schedule updated");
+    }
+
+    public void RescheduleDoorLegs(DateTimeOffset? pickupAt, DateTimeOffset? deliveryAt, string reason, string requestedBy)
+    {
+        if (Status is not (BookingStatus.Confirmed or BookingStatus.InProgress))
+            throw new InvalidOperationException(
+                "Reschedule applies to Confirmed or InProgress bookings. Use UpdateDoorSchedule while Draft.");
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        ArgumentException.ThrowIfNullOrWhiteSpace(requestedBy);
+        EnsureDoorScheduleAllowed(pickupAt, deliveryAt);
+
+        if (pickupAt == RequestedPickupAt && deliveryAt == RequestedDeliveryAt) return;
+
+        var oldPickup = RequestedPickupStart;
+        var oldDelivery = RequestedDeliveryEnd;
+
+        RequestedPickupAt = pickupAt;
+        RequestedDeliveryAt = deliveryAt;
+
+        DomainEvents.Add(new BookingRescheduled(
+            Id, oldPickup, RequestedPickupStart, oldDelivery, RequestedDeliveryEnd, reason, requestedBy));
+        Record(BookingEventType.Rescheduled, requestedBy, details: reason);
+    }
+
+    private void EnsureDoorScheduleAllowed(DateTimeOffset? pickupAt, DateTimeOffset? deliveryAt)
+    {
+        if (Mode == TransportMode.Road)
+            throw new InvalidOperationException("Road bookings are scheduled through the lane's stop windows.");
+        if (pickupAt.HasValue && !ServiceScope.HasOriginLeg())
+            throw new InvalidOperationException($"{ServiceScope} has no origin leg to schedule.");
+        if (deliveryAt.HasValue && !ServiceScope.HasDestinationLeg())
+            throw new InvalidOperationException($"{ServiceScope} has no destination leg to schedule.");
+    }
+
+    // ── Cargo ────────────────────────────────────────────────────────────────
 
     public void UpdateCargo(CargoSpecification cargoSpec, string? updatedBy = null)
     {
@@ -534,6 +641,8 @@ public partial class Booking : AuditableEntity, ITenantEntity
         _documents.FirstOrDefault(d => d.Id == id)
         ?? throw new InvalidOperationException($"Document '{id}' not found on booking '{BookingNumber}'.");
 
+    // NOTE: nothing in this file calls this. If no other code does, bookings never get their
+    // KYC / permit / cold-chain requirements. Consider calling it from CreateDraftFromQuotation.
     private void GenerateDocumentRequirements()
     {
         Require(BookingDocumentType.Kyc);
@@ -640,12 +749,16 @@ public partial class Booking : AuditableEntity, ITenantEntity
 
     public void Complete(string? completedBy = null)
     {
-        var expectedStatus = FreightMode is FreightMode.Reefer or FreightMode.Trucking
-            ? BookingStatus.InProgress
-            : BookingStatus.Confirmed;
+        // Road bookings run as trips and must have gone InProgress. Non-road bookings may complete
+        // straight from Confirmed, or from InProgress if their door legs ran as trips.
+        var allowed = RequiresTripExecution
+            ? Status == BookingStatus.InProgress
+            : Status is BookingStatus.Confirmed or BookingStatus.InProgress;
 
-        if (Status != expectedStatus)
-            throw new InvalidOperationException($"Only {expectedStatus} bookings can be completed.");
+        if (!allowed)
+            throw new InvalidOperationException(RequiresTripExecution
+                ? "Only InProgress road bookings can be completed."
+                : "Only Confirmed or InProgress bookings can be completed.");
 
         var completionBlockers = GetCompletionBlockers();
         if (completionBlockers.Count > 0)

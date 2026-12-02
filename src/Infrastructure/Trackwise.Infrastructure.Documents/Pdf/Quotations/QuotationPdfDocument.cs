@@ -172,7 +172,7 @@ public sealed class QuotationPdfDocument : IDocument
     private static string DescribeMarkup(QuotationLine line) => line.MarkupType switch
     {
         MarkupType.Percentage => $"+{line.MarkupValue.ToString("0.##")}%",
-        MarkupType.Flat => $"+{line.MarkupValue.ToString("N2")}",
+        MarkupType.FixedAmount => $"+{line.MarkupValue.ToString("N2")}",
         _ => "—"
     };
 

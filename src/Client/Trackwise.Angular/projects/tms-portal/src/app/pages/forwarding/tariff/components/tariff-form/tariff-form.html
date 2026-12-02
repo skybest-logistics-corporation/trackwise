@@ -38,10 +38,27 @@
                 />
               </ui-form-field>
 
+              <!-- Direction -->
+              <ui-form-field
+                label="Direction"
+                for="direction"
+                [required]="true"
+                hint="Buy = carrier cost. Sell = client rate."
+              >
+                <ui-select-field
+                  id="direction"
+                  [formField]="form.direction"
+                  [options]="directions"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select direction"
+                />
+              </ui-form-field>
+
               <!-- Mode / Service -->
               <ui-grid container spacing="3">
                 <ui-grid [size]="{ xs: 12, md: 6 }">
-                  <ui-form-field label="Freight Mode" for="mode" [required]="true">
+                  <ui-form-field label="Freight Mode" for="mode">
                     <ui-select-field
                       id="mode"
                       [formField]="form.mode"
@@ -181,6 +198,20 @@
                     />
                   </ui-form-field>
                 </ui-grid>
+
+                <ui-grid [size]="{ xs: 12, md: 6 }">
+                  <ui-form-field
+                    label="Effective To"
+                    for="effectiveTo"
+                    hint="Optional. Leave blank for an open-ended tariff."
+                  >
+                    <ui-date-field
+                      inputId="effectiveTo"
+                      [formField]="form.effectiveTo"
+                      [showIcon]="true"
+                    />
+                  </ui-form-field>
+                </ui-grid>
               </ui-grid>
             </ui-stack>
           </ui-surface>
@@ -202,28 +233,56 @@
 
           <ui-surface variant="elevated" [border]="true">
             <ui-stack gap="3">
-              @if (mode() === "create") {
-                <ui-form-field label="Client" for="customer">
-                  <app-search-customer [formField]="form.customer" />
+              @if (isBuying()) {
+                <ui-form-field
+                  label="Carrier"
+                  for="carrierId"
+                  [required]="model().direction === 'buy'"
+                  hint="Select the shipping line, airline, or trucking vendor"
+                >
+                  <ui-select-field
+                    id="carrierId"
+                    [formField]="form.carrierId"
+                    [options]="carrierOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [filter]="true"
+                    [serverSide]="true"
+                    [loading]="isCarriersLoading()"
+                    (filterChange)="carrierSearch.set($event)"
+                    filterPlaceholder="Search carriers by name or code"
+                    placeholder="Select a carrier"
+                    createLabel="Create new carrier"
+                    (createNew)="onCreateCarrier($event)"
+                  />
                 </ui-form-field>
               } @else {
-                <ui-typography variant="body">
-                  Client:
-                  <span class="font-medium">
-                    {{ initial()?.customerName || "General rate card" }}
-                  </span>
-                </ui-typography>
+                @if (mode() === "create") {
+                  <ui-form-field label="Client" for="customer">
+                    <app-search-customer [formField]="form.customer" />
+                  </ui-form-field>
+                } @else {
+                  <ui-typography variant="body">
+                    Client:
+                    <span class="font-medium">
+                      {{ initial()?.customerName || "General rate card" }}
+                    </span>
+                  </ui-typography>
+                }
               }
 
-              <!-- Carrier -->
-              <!-- Enable SearchCarrier when the component is ready -->
-              <!--
-              <ui-form-field label="Carrier" for="carrier">
-                <app-search-carrier
-                  [formField]="form.carrier"
-                />
-              </ui-form-field>
-              -->
+              @if (isSelling()) {
+                <ui-form-field
+                  label="Auto-Sync With Source"
+                  for="autoSyncWithSource"
+                  [required]="false"
+                >
+                  <ui-checkbox-field
+                    id="autoSyncWithSource"
+                    [formField]="form.autoSyncWithSource"
+                  />
+                </ui-form-field>
+              }
 
               <ui-form-field
                 label="Contract Reference"
@@ -263,3 +322,15 @@
     </form>
   </ui-grid>
 </ui-grid>
+
+<ui-dialog header="Add New Carrier" [(open)]="createCarrierOpen" [modal]="true" width="720px">
+  @if (createCarrierOpen()) {
+    <app-carrier-form
+      mode="create"
+      [embedded]="true"
+      [initial]="{ name: newCarrierName() }"
+      (save)="onCarrierCreated($event)"
+      (dismiss)="createCarrierOpen.set(false)"
+    />
+  }
+</ui-dialog>

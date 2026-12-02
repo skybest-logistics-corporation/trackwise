@@ -4968,6 +4968,317 @@
         }
       }
     },
+    "/carriers": {
+      "get": {
+        "tags": [
+          "Carrier"
+        ],
+        "operationId": "GetCarriers",
+        "parameters": [
+          {
+            "name": "OnlyActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "IsActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "Type",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CarrierType"
+            }
+          },
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarrierDtoPagedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Carrier"
+        ],
+        "operationId": "CreateCarrier",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCarrierCommand"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCarrierCommand"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCarrierCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/carriers/{id}": {
+      "put": {
+        "tags": [
+          "Carrier"
+        ],
+        "operationId": "UpdateCarrier",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCarrierCommand"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCarrierCommand"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCarrierCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/carriers/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Carrier"
+        ],
+        "operationId": "DeactivateCarrier",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cash-funds": {
       "get": {
         "tags": [
@@ -29339,6 +29650,13 @@
         "operationId": "GetTariffs",
         "parameters": [
           {
+            "name": "Direction",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TariffDirection"
+            }
+          },
+          {
             "name": "OnlyActive",
             "in": "query",
             "schema": {
@@ -29347,6 +29665,13 @@
           },
           {
             "name": "IsActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "AutoSyncWithSource",
             "in": "query",
             "schema": {
               "type": "boolean"
@@ -29721,6 +30046,105 @@
         }
       }
     },
+    "/tariffs/{id}/rates/{rateId}": {
+      "put": {
+        "tags": [
+          "Tariff"
+        ],
+        "operationId": "UpdateTariffRate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "rateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTariffRateCommand"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTariffRateCommand"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTariffRateCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TariffRateDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tariffs/rates/{rateId}": {
       "delete": {
         "tags": [
@@ -29735,6 +30159,22 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "tariffId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "forceUnlinkDependents",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -37172,17 +37612,35 @@
             "type": "string",
             "format": "uuid"
           },
-          "chargeCodeId": {
+          "sourceTariffRateId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "nullable": true
           },
-          "pricingModel": {
-            "$ref": "#/components/schemas/PricingModel"
+          "markupType": {
+            "$ref": "#/components/schemas/MarkupType"
           },
-          "estimatedBuyingAmount": {
+          "markupValue": {
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "autoSyncWithSource": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "fxRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "chargeCodeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "pricingModel": {
+            "$ref": "#/components/schemas/PricingModel"
           },
           "baseAmount": {
             "type": "number",
@@ -37224,6 +37682,9 @@
           "breakpointJson": {
             "type": "string",
             "nullable": true
+          },
+          "breakpointMode": {
+            "$ref": "#/components/schemas/BreakpointMode"
           }
         },
         "additionalProperties": false
@@ -38885,6 +39346,25 @@
             "format": "uuid",
             "nullable": true
           },
+          "serviceScope": {
+            "$ref": "#/components/schemas/ServiceScope"
+          },
+          "pickupLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "pickupLocation": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "deliveryLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "deliveryLocation": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
           "pod": {
             "$ref": "#/components/schemas/TerminalSummaryDto"
           },
@@ -39369,6 +39849,9 @@
           "freightMode": {
             "$ref": "#/components/schemas/FreightMode"
           },
+          "serviceScope": {
+            "$ref": "#/components/schemas/ServiceScope"
+          },
           "shipmentType": {
             "$ref": "#/components/schemas/ShipmentType"
           },
@@ -39569,6 +40052,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "BreakpointMode": {
+        "enum": [
+          "all_units",
+          "incremental"
+        ],
+        "type": "string"
       },
       "BrokerCreditDto": {
         "required": [
@@ -39958,6 +40448,85 @@
           }
         },
         "additionalProperties": false
+      },
+      "CarrierDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "$ref": "#/components/schemas/CarrierType"
+          },
+          "scacCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "iataCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "activeTariffCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CarrierDtoPagedResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarrierDto"
+            },
+            "nullable": true
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CarrierType": {
+        "enum": [
+          "ocean_line",
+          "airline",
+          "trucker",
+          "rail",
+          "co_loader",
+          "courier"
+        ],
+        "type": "string"
       },
       "CashExpenseCategory": {
         "enum": [
@@ -41225,6 +41794,54 @@
           "name": {
             "type": "string",
             "nullable": true
+          },
+          "targetDirection": {
+            "$ref": "#/components/schemas/TariffDirection"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "carrierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "contractRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "effectiveTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "autoSyncWithSource": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "defaultMarkupType": {
+            "$ref": "#/components/schemas/MarkupType"
+          },
+          "defaultMarkupValue": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "fxRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -41552,6 +42169,43 @@
             "type": "boolean"
           },
           "distinctReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateCarrierCommand": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "$ref": "#/components/schemas/CarrierType"
+          },
+          "scacCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "iataCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactPhone": {
             "type": "string",
             "nullable": true
           }
@@ -43171,6 +43825,9 @@
           "incoterm": {
             "$ref": "#/components/schemas/Incoterm"
           },
+          "serviceScope": {
+            "$ref": "#/components/schemas/ServiceScope"
+          },
           "lane": {
             "$ref": "#/components/schemas/LaneTransitDto"
           },
@@ -43180,6 +43837,16 @@
             "nullable": true
           },
           "podId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "pickupLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "deliveryLocationId": {
             "type": "string",
             "format": "uuid",
             "nullable": true
@@ -43350,6 +44017,9 @@
       "CreateTariffCommand": {
         "type": "object",
         "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/TariffDirection"
+          },
           "mode": {
             "$ref": "#/components/schemas/FreightMode"
           },
@@ -43392,6 +44062,11 @@
             "type": "string",
             "format": "date"
           },
+          "effectiveTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
           "contractRef": {
             "type": "string",
             "nullable": true
@@ -43400,6 +44075,9 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "autoSyncWithSource": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -44651,6 +45329,9 @@
           "reason": {
             "type": "string",
             "nullable": true
+          },
+          "forceDeactivate": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -50647,8 +51328,9 @@
       },
       "MarkupType": {
         "enum": [
+          "none",
           "percentage",
-          "flat"
+          "fixed_amount"
         ],
         "type": "string"
       },
@@ -53119,6 +53801,9 @@
           "incoterm": {
             "$ref": "#/components/schemas/Incoterm"
           },
+          "serviceScope": {
+            "$ref": "#/components/schemas/ServiceScope"
+          },
           "stops": {
             "type": "array",
             "items": {
@@ -53129,6 +53814,20 @@
           "totalDistanceKm": {
             "type": "number",
             "format": "double",
+            "nullable": true
+          },
+          "pol": {
+            "$ref": "#/components/schemas/TerminalSummaryDto"
+          },
+          "pod": {
+            "$ref": "#/components/schemas/TerminalSummaryDto"
+          },
+          "pickupLocationName": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveryLocationName": {
+            "type": "string",
             "nullable": true
           },
           "commodity": {
@@ -53356,6 +54055,9 @@
           "incoterm": {
             "$ref": "#/components/schemas/Incoterm"
           },
+          "serviceScope": {
+            "$ref": "#/components/schemas/ServiceScope"
+          },
           "totalDistanceKm": {
             "type": "number",
             "format": "double"
@@ -53382,6 +54084,22 @@
           },
           "pod": {
             "$ref": "#/components/schemas/TerminalSummaryDto"
+          },
+          "pickupLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "pickupLocation": {
+            "$ref": "#/components/schemas/LocationDto"
+          },
+          "deliveryLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "deliveryLocation": {
+            "$ref": "#/components/schemas/LocationDto"
           },
           "commodity": {
             "type": "string",
@@ -53724,6 +54442,12 @@
           },
           "freightMode": {
             "$ref": "#/components/schemas/FreightMode"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TransportMode"
+          },
+          "serviceScope": {
+            "$ref": "#/components/schemas/ServiceScope"
           },
           "totalSellingAmount": {
             "type": "number",
@@ -55831,6 +56555,15 @@
         ],
         "type": "string"
       },
+      "ServiceScope": {
+        "enum": [
+          "port_to_port",
+          "door_to_port",
+          "port_to_door",
+          "door_to_door"
+        ],
+        "type": "string"
+      },
       "SetBookingNumbersTypedCommand": {
         "type": "object",
         "properties": {
@@ -56359,6 +57092,10 @@
             "format": "date",
             "nullable": true
           },
+          "contractRef": {
+            "type": "string",
+            "nullable": true
+          },
           "reason": {
             "type": "string",
             "nullable": true
@@ -56375,6 +57112,13 @@
         },
         "additionalProperties": false
       },
+      "TariffDirection": {
+        "enum": [
+          "buy",
+          "sell"
+        ],
+        "type": "string"
+      },
       "TariffDto": {
         "type": "object",
         "properties": {
@@ -56386,6 +57130,9 @@
             "type": "string",
             "nullable": true
           },
+          "direction": {
+            "$ref": "#/components/schemas/TariffDirection"
+          },
           "mode": {
             "$ref": "#/components/schemas/FreightMode"
           },
@@ -56395,6 +57142,14 @@
           "carrierId": {
             "type": "string",
             "format": "uuid",
+            "nullable": true
+          },
+          "carrierCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "carrierName": {
+            "type": "string",
             "nullable": true
           },
           "contractRef": {
@@ -56459,16 +57214,27 @@
             "type": "string",
             "nullable": true
           },
-          "rateCount": {
-            "type": "integer",
-            "format": "int32"
-          },
           "isActive": {
+            "type": "boolean"
+          },
+          "autoSyncWithSource": {
             "type": "boolean"
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "rateCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linkedRateCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pureSellingRateCount": {
+            "type": "integer",
+            "format": "int32"
           },
           "rates": {
             "type": "array",
@@ -56555,17 +57321,80 @@
           "chargeCode": {
             "$ref": "#/components/schemas/ChargeCodeDto"
           },
+          "sourceTariffRateId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sourceTariffId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sourceTariffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceTariffVersion": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "sourceTariffCurrency": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceTariffIsActive": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "sourceContractRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceCarrierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sourceCarrierCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceCarrierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "isPureSellingCharge": {
+            "type": "boolean"
+          },
+          "autoSyncWithSource": {
+            "type": "boolean"
+          },
+          "lastSyncedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "markupType": {
+            "$ref": "#/components/schemas/MarkupType"
+          },
+          "markupValue": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "pricingModel": {
             "$ref": "#/components/schemas/PricingModel"
+          },
+          "baseAmount": {
+            "type": "number",
+            "format": "double"
           },
           "estimatedBuyingAmount": {
             "type": "number",
             "format": "double",
             "nullable": true
-          },
-          "baseAmount": {
-            "type": "number",
-            "format": "double"
           },
           "unit": {
             "type": "string",
@@ -56591,6 +57420,11 @@
             "format": "double",
             "nullable": true
           },
+          "buyingRateAfterFreeDays": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "percentage": {
             "type": "number",
             "format": "double",
@@ -56603,6 +57437,9 @@
           "breakpointJson": {
             "type": "string",
             "nullable": true
+          },
+          "breakpointMode": {
+            "$ref": "#/components/schemas/BreakpointMode"
           }
         },
         "additionalProperties": false
@@ -59246,6 +60083,43 @@
         },
         "additionalProperties": false
       },
+      "UpdateCarrierCommand": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "$ref": "#/components/schemas/CarrierType"
+          },
+          "scacCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "iataCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "accountNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "UpdateCashFundCommand": {
         "type": "object",
         "properties": {
@@ -61046,9 +61920,109 @@
             "format": "uuid",
             "nullable": true
           },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "contractRef": {
             "type": "string",
             "nullable": true
+          },
+          "autoSyncWithSource": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateTariffRateCommand": {
+        "type": "object",
+        "properties": {
+          "tariffId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceTariffRateId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "unlinkSource": {
+            "type": "boolean"
+          },
+          "markupType": {
+            "$ref": "#/components/schemas/MarkupType"
+          },
+          "markupValue": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "autoSyncWithSource": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "fxRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "chargeCodeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "pricingModel": {
+            "$ref": "#/components/schemas/PricingModel"
+          },
+          "baseAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "minimum": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "maximum": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "freeDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "rateAfterFreeDays": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "percentage": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "percentageBase": {
+            "type": "string",
+            "nullable": true
+          },
+          "breakpointJson": {
+            "type": "string",
+            "nullable": true
+          },
+          "breakpointMode": {
+            "$ref": "#/components/schemas/BreakpointMode"
           }
         },
         "additionalProperties": false
@@ -62786,6 +63760,9 @@
     },
     {
       "name": "BusinessPartner"
+    },
+    {
+      "name": "Carrier"
     },
     {
       "name": "CashFund"

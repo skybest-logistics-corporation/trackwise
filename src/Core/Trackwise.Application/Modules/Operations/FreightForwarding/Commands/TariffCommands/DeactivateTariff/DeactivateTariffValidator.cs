@@ -6,9 +6,10 @@ internal sealed class DeactivateTariffValidator : AbstractValidator<DeactivateTa
 {
     public DeactivateTariffValidator()
     {
-        RuleFor(i => i.EffectiveTo)
-            .GreaterThanOrEqualTo(DateOnly.FromDateTime(DateTime.UtcNow.Date))
-            .When(i => i.EffectiveTo.HasValue);
-        RuleFor(i => i.Reason).MaximumLength(500).When(i => i.Reason is not null);
+        RuleFor(i => i.Id).NotEmpty();
+
+        RuleFor(i => i.Reason)
+            .MaximumLength(500)
+            .When(i => i.Reason is not null);
     }
 }

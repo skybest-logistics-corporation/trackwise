@@ -1,0 +1,146 @@
+<ui-stack gap="6">
+  @if (form().submitting()) {
+    <ui-spinner />
+  }
+
+  <form [formRoot]="form">
+    <ui-stack gap="4">
+      <ui-grid container spacing="4">
+        <ui-grid [size]="{ xs: 12, md: 8 }">
+          <ui-form-field label="Carrier Name" for="name" [required]="true">
+            <ui-text-field
+              id="name"
+              [formField]="form.name"
+              placeholder="e.g. SITC Container Lines, Cathay Cargo, FastTrack Trucking"
+            />
+          </ui-form-field>
+        </ui-grid>
+
+        <ui-grid [size]="{ xs: 12, md: 4 }">
+          <ui-form-field
+            label="Internal Code"
+            for="code"
+            hint="Short internal identifier (optional)"
+            [required]="true"
+          >
+            <ui-text-field id="code" [formField]="form.code" placeholder="e.g. SITC, CX, FTT" />
+          </ui-form-field>
+        </ui-grid>
+      </ui-grid>
+
+      <ui-grid container spacing="4">
+        <ui-grid [size]="{ xs: 12, md: 6 }">
+          <ui-form-field label="Carrier Type" for="type" [required]="true">
+            <ui-select-field
+              id="type"
+              [formField]="form.type"
+              [options]="carrierTypeOptions"
+              optionLabel="label"
+              optionValue="value"
+            />
+          </ui-form-field>
+        </ui-grid>
+
+        <ui-grid [size]="{ xs: 12, md: 6 }">
+          <ui-form-field
+            label="Vendor / Carrier Account Number"
+            for="accountNumber"
+            hint="Contract or credit account number with this carrier"
+          >
+            <ui-text-field
+              id="accountNumber"
+              [formField]="form.accountNumber"
+              placeholder="e.g. ACC-908412"
+            />
+          </ui-form-field>
+        </ui-grid>
+      </ui-grid>
+
+      <!-- Industry Standard Codes (Contextual to Carrier Type) -->
+      @if (showScacField() || showIataField()) {
+        <ui-grid container spacing="4">
+          @if (showScacField()) {
+            <ui-grid [size]="{ xs: 12, md: 6 }">
+              <ui-form-field
+                label="SCAC Code"
+                for="scacCode"
+                hint="4-letter Standard Carrier Alpha Code (e.g. SITC, MAEU, MSCU)"
+              >
+                <ui-text-field id="scacCode" [formField]="form.scacCode" placeholder="e.g. SITC" />
+              </ui-form-field>
+            </ui-grid>
+          }
+
+          @if (showIataField()) {
+            <ui-grid [size]="{ xs: 12, md: 6 }">
+              <ui-form-field
+                label="IATA Code"
+                for="iataCode"
+                hint="2-character airline designator or 3-digit AWB prefix (e.g. CX / 160)"
+              >
+                <ui-text-field id="iataCode" [formField]="form.iataCode" placeholder="e.g. CX" />
+              </ui-form-field>
+            </ui-grid>
+          }
+        </ui-grid>
+      }
+
+      <ui-grid container spacing="4">
+        <ui-grid [size]="{ xs: 12, md: 6 }">
+          <ui-form-field label="Contact Email" for="contactEmail">
+            <ui-text-field
+              id="contactEmail"
+              [formField]="form.contactEmail"
+              type="email"
+              placeholder="pricing-desk@carrier.com"
+            />
+          </ui-form-field>
+        </ui-grid>
+
+        <ui-grid [size]="{ xs: 12, md: 6 }">
+          <ui-form-field label="Contact Phone" for="contactPhone">
+            <ui-text-field
+              id="contactPhone"
+              [formField]="form.contactPhone"
+              type="tel"
+              placeholder="+63 2 8555 0100"
+            />
+          </ui-form-field>
+        </ui-grid>
+      </ui-grid>
+
+      <ui-stack direction="row" gap="2" class="mt-2">
+        <ui-button type="submit" icon="check" label="Save" [disabled]="form().submitting()" />
+
+        @if (mode() === "edit" && !embedded()) {
+          <ui-button
+            intent="danger"
+            type="button"
+            icon="trash"
+            label="Delete"
+            [disabled]="form().submitting()"
+            (click)="askRemove()"
+          />
+        }
+
+        @if (embedded()) {
+          <ui-button
+            appearance="outlined"
+            type="button"
+            label="Cancel"
+            [disabled]="form().submitting()"
+            (click)="dismiss.emit()"
+          />
+        } @else {
+          <ui-button
+            appearance="outlined"
+            type="button"
+            icon="arrow-left"
+            label="Back to list"
+            [routerLink]="['/carriers']"
+          />
+        }
+      </ui-stack>
+    </ui-stack>
+  </form>
+</ui-stack>

@@ -14,8 +14,27 @@ internal static class TestQuotations
         var chargeCode = ChargeCode.Create("FRT", "Freight", ChargeCategory.Base, [FreightMode.Domestic], "km");
         chargeCode.Currency = quotation.Currency;
 
+        var tariff = Tariff.Create(
+            direction: TariffDirection.Sell,
+            mode: quotation.FreightMode,
+            serviceLevel: default, // Or a specific ServiceLevel enum member (e.g., ServiceLevel.Standard)
+            name: "Test Selling Tariff",
+            currency: quotation.Currency,
+            originLane: null,
+            destinationLane: null,
+            truckType: null,
+            tonnageClass: null,
+            containerTypeId: null,
+            carrierId: null,
+            effectiveFrom: DateOnly.FromDateTime(DateTime.UtcNow),
+            contractRef: null,
+            customerId: quotation.CustomerId);
+
         var tariffRate = new TariffRate
         {
+            TariffId = tariff.Id,
+            Tariff = tariff,
+            ChargeCodeId = chargeCode.Id,
             ChargeCode = chargeCode,
             PricingModel = PricingModel.PerUnit,
             BaseAmount = 10m,

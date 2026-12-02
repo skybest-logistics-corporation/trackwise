@@ -37,6 +37,7 @@ import type {
   LocationDto,
   QuotationDto,
   RouteStopSummaryDto,
+  ServiceScope,
   ShipmentType,
   TemperatureZone,
   TerminalSummaryDto,
@@ -66,21 +67,48 @@ import { SearchCustomer, SearchTerminal } from "@/shared/components/search";
 import { BranchesStore } from "../../store/branches-list.store";
 import { RouteStopDialog, type FormModel } from "../add-stop-dialog/add-stop-dialog";
 
-const LANE_FREIGHT_MODES: readonly FreightMode[] = ["reefer", "trucking"];
-const DOMESTIC_FREIGHT_MODES: readonly FreightMode[] = ["domestic", ...LANE_FREIGHT_MODES];
+/** Trade-direction modes. Moving from one of these into Trucking/Reefer resets transport to Road. */
+const FORWARDING_FREIGHT_MODES: readonly FreightMode[] = [
+  "domestic",
+  "import",
+  "export",
+  "triangular",
+];
+
+/** Which select asked for the new location, so the result lands in the right field. */
+type LocationTarget = "origin" | "destination" | "pickup" | "delivery";
+
+const LOCATION_FIELD_BY_TARGET = {
+  origin: "originLocationId",
+  destination: "destinationLocationId",
+  pickup: "pickupLocationId",
+  delivery: "deliveryLocationId",
+} as const satisfies Record<LocationTarget, keyof QuotationFormModel>;
+
+/** Sensible starting scope per freight mode for non-road transport. Road is always door-to-door. */
+function defaultScope(freightMode: FreightMode | null): ServiceScope {
+  switch (freightMode) {
+    case "import":
+      return "port_to_door";
+    case "export":
+      return "door_to_port";
+    default:
+      return "port_to_port";
+  }
+}
 
 export interface QuotationFormModel {
   customer: CustomerDto | null;
   branchId: string;
   currency: string;
   incoterm: Incoterm;
-  freightMode: FreightMode;
+  freightMode: FreightMode | null; // null until the user picks one
   mode: TransportMode;
   shipmentType: ShipmentType;
   requiresCustomsBrokerage: boolean;
   isHazardous: boolean;
 
-  // Route & Lane (reefer / trucking)
+  // Route & Lane (Road transport only)
   stops: RouteStopSummaryDto[] | null;
   originLocationId: string;
   destinationLocationId: string;
@@ -88,9 +116,14 @@ export interface QuotationFormModel {
   requestedDeliveryWindowEnd: string;
   totalDistanceKm: string;
 
-  // Ports (everything else)
+  // Main carriage (every non-road transport mode)
   pol: TerminalSummaryDto | null;
   pod: TerminalSummaryDto | null;
+
+  // Door legs (non-road only, per service scope)
+  serviceScope: ServiceScope;
+  pickupLocationId: string;
+  deliveryLocationId: string;
 
   // Cargo Specs
   commodity: string;
@@ -114,7 +147,7 @@ const EMPTY_FORM: QuotationFormModel = {
   branchId: "",
   currency: "PHP",
   incoterm: "fca",
-  freightMode: "domestic",
+  freightMode: null,
   mode: "road",
   shipmentType: "ftl",
   requiresCustomsBrokerage: false,
@@ -129,6 +162,10 @@ const EMPTY_FORM: QuotationFormModel = {
 
   pol: null,
   pod: null,
+
+  serviceScope: "door_to_door", // road default; non-road modes pick their own via defaultScope()
+  pickupLocationId: "",
+  deliveryLocationId: "",
 
   commodity: "",
   palletCount: 0,
@@ -222,7 +259,7 @@ export class QuotationForm {
 
   protected readonly model = signal<QuotationFormModel>({ ...EMPTY_FORM });
 
-  private previousFreightMode: FreightMode = "domestic";
+  private previousFreightMode: FreightMode | null = null;
   private previousTransportMode: TransportMode = "road";
 
   // Reactive state derived from form signals
@@ -233,8 +270,7 @@ export class QuotationForm {
   private readonly api = inject(Api);
   private readonly toast = inject(ToastService);
 
-  /** Which select asked for the new location, so the result lands in the right field. */
-  private readonly createLocationTarget = signal<"origin" | "destination">("origin");
+  private readonly createLocationTarget = signal<LocationTarget>("origin");
 
   /** Locations created here this session; merged with the store's list until it reloads. */
   private readonly createdLocations = signal<LocationDto[]>([]);
@@ -284,18 +320,31 @@ export class QuotationForm {
 
   readonly routingMode = signal<"point-to-point" | "multi-stop">("point-to-point");
 
-  protected readonly isLaneBased = computed(() =>
-    LANE_FREIGHT_MODES.includes(this.model().freightMode),
+  // Route shape follows TransportMode + ServiceScope (not FreightMode):
+  //   Road     -> stop-by-stop lane
+  //   Non-road -> POL/POD main carriage + pickup/delivery doors per scope
+  protected readonly isRoad = computed(() => this.model().mode === "road");
+  protected readonly needsMainCarriage = computed(() => !this.isRoad());
+  protected readonly needsPickup = computed(
+    () => !this.isRoad() && ["door_to_port", "door_to_door"].includes(this.model().serviceScope),
   );
-  protected readonly isDomestic = computed(() =>
-    DOMESTIC_FREIGHT_MODES.includes(this.model().freightMode),
+  protected readonly needsDelivery = computed(
+    () => !this.isRoad() && ["port_to_door", "door_to_door"].includes(this.model().serviceScope),
   );
+
   protected readonly isMultiStop = computed(
-    () => this.isLaneBased() && this.routingMode() === "multi-stop",
+    () => this.isRoad() && this.routingMode() === "multi-stop",
   );
   protected readonly isPointToPoint = computed(
-    () => this.isLaneBased() && this.routingMode() === "point-to-point",
+    () => this.isRoad() && this.routingMode() === "point-to-point",
   );
+
+  protected readonly scopeOptions: { label: string; value: ServiceScope }[] = [
+    { label: "Port to Port", value: "port_to_port" },
+    { label: "Door to Port", value: "door_to_port" },
+    { label: "Port to Door", value: "port_to_door" },
+    { label: "Door to Door", value: "door_to_door" },
+  ];
 
   protected readonly polLabel = computed(() =>
     this.currentTransportMode() === "air" ? "Airport of Departure (POL)" : "Port of Loading (POL)",
@@ -355,7 +404,7 @@ export class QuotationForm {
     })),
   );
 
-  /** Origin/destination options, or a single placeholder row until a customer is chosen. */
+  /** Origin/destination/door options, or a single placeholder row until a customer is chosen. */
   protected readonly locationOptions = computed(() =>
     !this.model().customer
       ? [{ label: "Select a customer first", value: "" }]
@@ -378,14 +427,27 @@ export class QuotationForm {
       required(p.shipmentType, { message: "Shipment type is required." });
       required(p.incoterm, { message: "Incoterm is required." });
 
-      // Ports: required unless the lane is in use
-      required(p.pol, { when: () => !this.isLaneBased(), message: "Port of Loading is required." });
+      // Main carriage: required for every non-road mode
+      required(p.pol, {
+        when: () => this.needsMainCarriage(),
+        message: "Port of Loading is required.",
+      });
       required(p.pod, {
-        when: () => !this.isLaneBased(),
+        when: () => this.needsMainCarriage(),
         message: "Port of Discharge is required.",
       });
 
-      // Lane: required for reefer / trucking
+      // Door legs: required exactly when the service scope has that leg
+      required(p.pickupLocationId, {
+        when: () => this.needsPickup(),
+        message: "Pickup location is required for this scope.",
+      });
+      required(p.deliveryLocationId, {
+        when: () => this.needsDelivery(),
+        message: "Delivery location is required for this scope.",
+      });
+
+      // Lane: required for road transport
       required(p.originLocationId, {
         when: () => this.isPointToPoint(),
         message: "Origin location is required.",
@@ -459,17 +521,19 @@ export class QuotationForm {
     effect(() => {
       const mode = this.currentFreightMode();
       if (mode && mode !== this.previousFreightMode) {
+        const previous = this.previousFreightMode;
         this.previousFreightMode = mode;
-        untracked(() => this.handleFreightModeChange(mode));
+        untracked(() => this.handleFreightModeChange(mode, previous));
       }
     });
 
-    // 3. Transport Mode watcher -> Auto-correct Shipment Type
+    // 3. Transport Mode watcher -> Auto-correct Shipment Type and Service Scope
     effect(() => {
       const mode = this.currentTransportMode();
       if (mode && mode !== this.previousTransportMode) {
+        const previous = this.previousTransportMode;
         this.previousTransportMode = mode;
-        untracked(() => this.handleTransportModeChange(mode));
+        untracked(() => this.handleTransportModeChange(mode, previous));
       }
     });
 
@@ -489,18 +553,18 @@ export class QuotationForm {
    * Fields the DTO doesn't carry are derived or defaulted (see inline notes).
    */
   private patchFromQuotation(q: QuotationDto): void {
-    const freightMode = q.freightMode ?? EMPTY_FORM.freightMode;
-    const laneBased = LANE_FREIGHT_MODES.includes(freightMode);
+    const freightMode = q.freightMode ?? null;
     const mode = q.mode ?? EMPTY_FORM.mode;
+    const isRoad = mode === "road";
     const currency = q.currency ?? EMPTY_FORM.currency;
 
     // IMPORTANT: sync these first, otherwise the freight/transport mode
-    // watchers fire and overwrite incoterm, currency, mode and shipmentType
+    // watchers fire and overwrite incoterm, currency, mode, shipmentType and serviceScope
     // with their presets.
     this.previousFreightMode = freightMode;
     this.previousTransportMode = mode;
 
-    // Decide routing mode from the stops. A plain pickup -> dropoff route is
+    // Decide routing mode from the stops (road only). A plain pickup -> dropoff route is
     // treated as point-to-point, anything else as multi-stop.
     const stops = [...(q.stops ?? [])].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
     const first = stops[0];
@@ -508,9 +572,7 @@ export class QuotationForm {
     const isPointToPoint =
       stops.length === 2 && first?.type === "pickup" && last?.type === "dropoff";
 
-    this.routingMode.set(stops.length > 0 && !isPointToPoint ? "multi-stop" : "point-to-point");
-
-    const isMultiStop = laneBased && stops.length > 0 && !isPointToPoint;
+    const isMultiStop = isRoad && stops.length > 0 && !isPointToPoint;
     this.routingMode.set(isMultiStop ? "multi-stop" : "point-to-point");
 
     const isReefer = freightMode === "reefer";
@@ -531,14 +593,20 @@ export class QuotationForm {
       requiresCustomsBrokerage: q.requiresCustomsBrokerage!,
       isHazardous: q.isHazardous!,
 
+      // Road lane
       stops: isMultiStop ? stops : null,
-      originLocationId: laneBased && isPointToPoint ? (first?.locationId ?? "") : "",
-      destinationLocationId: laneBased && isPointToPoint ? (last?.locationId ?? "") : "",
-      requestedPickupWindowStart: laneBased ? (first?.windowStart ?? "") : "",
-      requestedDeliveryWindowEnd: laneBased ? (last?.windowEnd ?? "") : "",
+      originLocationId: isRoad && isPointToPoint ? (first?.locationId ?? "") : "",
+      destinationLocationId: isRoad && isPointToPoint ? (last?.locationId ?? "") : "",
+      requestedPickupWindowStart: isRoad ? (first?.windowStart ?? "") : "",
+      requestedDeliveryWindowEnd: isRoad ? (last?.windowEnd ?? "") : "",
       totalDistanceKm: q.totalDistanceKm?.toString() ?? "",
+
+      // Non-road main carriage + door legs
       pol: q.pol ?? null,
       pod: q.pod ?? null,
+      serviceScope: isRoad ? "door_to_door" : (q.serviceScope ?? defaultScope(freightMode)),
+      pickupLocationId: !isRoad ? (q.pickupLocationId ?? "") : "",
+      deliveryLocationId: !isRoad ? (q.deliveryLocationId ?? "") : "",
 
       commodity: q.commodity ?? "",
       palletCount: q.palletCount ?? 0,
@@ -556,7 +624,7 @@ export class QuotationForm {
     });
   }
 
-  protected onCreateLocation(target: "origin" | "destination", searchText: string): void {
+  protected onCreateLocation(target: LocationTarget, searchText: string): void {
     if (!this.model().customer) return;
 
     this.createLocationTarget.set(target);
@@ -574,8 +642,7 @@ export class QuotationForm {
       });
 
       this.addCreatedLocation(created);
-      const field =
-        this.createLocationTarget() === "origin" ? "originLocationId" : "destinationLocationId";
+      const field = LOCATION_FIELD_BY_TARGET[this.createLocationTarget()];
       this.model.update((m) => ({ ...m, [field]: created.id ?? "" }));
 
       this.createLocationOpen.set(false);
@@ -592,7 +659,17 @@ export class QuotationForm {
     this.createdLocations.update((list) => [...list, location]);
   }
 
-  private handleFreightModeChange(freightMode: FreightMode): void {
+  /**
+   * Applies the presets for a newly selected freight mode, including the transport mode.
+   * `previous` is null for the very first selection on a fresh form.
+   */
+  private handleFreightModeChange(freightMode: FreightMode, previous: FreightMode | null): void {
+    // First selection, or a move out of a forwarding mode (Domestic/Import/Export/Triangular):
+    // Trucking and Reefer start on Road. Reefer -> Trucking (or back) keeps the user's choice,
+    // so an ocean reefer set up after the switch isn't undone.
+    const fromUnselectedOrForwarding =
+      previous === null || FORWARDING_FREIGHT_MODES.includes(previous);
+
     this.model.update((curr) => {
       const temperature =
         freightMode === "reefer"
@@ -608,7 +685,8 @@ export class QuotationForm {
               requiresContinuousTelematics: false,
             };
 
-      if (DOMESTIC_FREIGHT_MODES.includes(freightMode)) {
+      // Trucking is always road, door-to-door.
+      if (freightMode === "trucking") {
         return {
           ...curr,
           ...temperature,
@@ -618,10 +696,48 @@ export class QuotationForm {
           incoterm: "fca",
           mode: "road",
           shipmentType: "ftl",
+          serviceScope: "door_to_door",
         };
       }
 
-      // Import / Export / Triangular
+      // Reefer: starts on Road (FTL, door-to-door) on first selection or when coming from a
+      // forwarding mode. Otherwise it keeps the user's transport mode.
+      if (freightMode === "reefer") {
+        const resetToRoad = fromUnselectedOrForwarding;
+        const mode = resetToRoad ? "road" : curr.mode;
+        return {
+          ...curr,
+          ...temperature,
+          currency: "PHP",
+          declaredCargoValueCurrency: "PHP",
+          requiresCustomsBrokerage: false,
+          incoterm: "fca",
+          mode,
+          shipmentType: resetToRoad ? "ftl" : curr.shipmentType,
+          serviceScope: mode === "road" ? "door_to_door" : defaultScope(freightMode),
+        };
+      }
+
+      // Domestic: domestic currency terms. First selection starts on Road; switching from another
+      // forwarding mode keeps the user's transport mode so an inter-island sea move isn't forced
+      // onto the road.
+      if (freightMode === "domestic") {
+        const firstSelection = previous === null;
+        const mode = firstSelection ? "road" : curr.mode;
+        return {
+          ...curr,
+          ...temperature,
+          currency: "PHP",
+          declaredCargoValueCurrency: "PHP",
+          requiresCustomsBrokerage: false,
+          incoterm: "fca",
+          mode,
+          shipmentType: firstSelection ? "ftl" : curr.shipmentType,
+          serviceScope: mode === "road" ? "door_to_door" : defaultScope(freightMode),
+        };
+      }
+
+      // Import / Export / Triangular: a road default becomes Ocean.
       return {
         ...curr,
         ...temperature,
@@ -632,20 +748,28 @@ export class QuotationForm {
         incoterm: freightMode === "import" ? "cif" : "fob",
         mode: curr.mode === "road" ? "ocean" : curr.mode,
         shipmentType: curr.mode === "road" ? "fcl" : curr.shipmentType,
+        serviceScope: defaultScope(freightMode),
       };
     });
   }
 
-  private handleTransportModeChange(transportMode: TransportMode): void {
+  private handleTransportModeChange(transportMode: TransportMode, previous: TransportMode): void {
     const validShipmentTypes = SHIPMENT_TYPES_BY_MODE[transportMode].map((opt) => opt.value);
     this.model.update((curr) => {
-      if (validShipmentTypes.includes(curr.shipmentType)) {
-        return curr;
+      const shipmentType = validShipmentTypes.includes(curr.shipmentType)
+        ? curr.shipmentType
+        : validShipmentTypes[0];
+
+      // Road is always door-to-door; leaving road resets to the freight mode's default scope
+      // instead of inheriting road's door-to-door.
+      let serviceScope = curr.serviceScope;
+      if (transportMode === "road") {
+        serviceScope = "door_to_door";
+      } else if (previous === "road") {
+        serviceScope = defaultScope(curr.freightMode);
       }
-      return {
-        ...curr,
-        shipmentType: validShipmentTypes[0],
-      };
+
+      return { ...curr, shipmentType, serviceScope };
     });
   }
 
@@ -663,7 +787,7 @@ export class QuotationForm {
     const setpoint = this.parseOptionalNumber(v.setpointCelsius);
     const variance = this.parseOptionalNumber(v.allowableVarianceCelsius);
 
-    const laneBased = this.isLaneBased();
+    const road = this.isRoad();
     const p2p = this.routingMode() === "point-to-point";
 
     const hasCargoData = Boolean(
@@ -672,20 +796,27 @@ export class QuotationForm {
 
     const isReefer = this.isReefer();
 
+    // Hidden fields keep their values in the model (so toggling the scope doesn't lose input),
+    // but only the fields that apply to the current mode/scope are sent. The API rejects the rest.
     const command: CreateQuotationCommand = {
       customerId: v.customer?.id ?? "",
       branchId: v.branchId,
       currency: v.currency.trim().toUpperCase(),
-      freightMode: v.freightMode,
+      freightMode: v.freightMode!, // required by the form validation, so never null on submit
       mode: v.mode,
       shipmentType: v.shipmentType,
       incoterm: v.incoterm,
       isHazardous: v.isHazardous,
       requiresCustomsBrokerage: v.requiresCustomsBrokerage,
       notes: v.notes.trim() || null,
-      polId: laneBased ? null : (v.pol?.id ?? null),
-      podId: laneBased ? null : (v.pod?.id ?? null),
-      lane: laneBased
+
+      serviceScope: road ? "door_to_door" : v.serviceScope,
+      polId: road ? null : (v.pol?.id ?? null),
+      podId: road ? null : (v.pod?.id ?? null),
+      pickupLocationId: this.needsPickup() ? v.pickupLocationId.trim() || null : null,
+      deliveryLocationId: this.needsDelivery() ? v.deliveryLocationId.trim() || null : null,
+
+      lane: road
         ? {
             stops: p2p ? null : v.stops,
             originLocationId: p2p ? v.originLocationId.trim() || null : null,
@@ -707,8 +838,6 @@ export class QuotationForm {
           }
         : undefined,
     };
-
-    console.log(command);
 
     // Key off the flag only, so leftover setpoint values never leak into the
     // command when the user has switched cold chain off.

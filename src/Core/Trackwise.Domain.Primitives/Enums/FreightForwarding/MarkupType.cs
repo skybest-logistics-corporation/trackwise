@@ -2,6 +2,7 @@ namespace Trackwise.Domain.Primitives.Enums;
 
 public enum MarkupType
 {
-    Percentage = 0,
-    Flat = 1
+    None = 0,
+    Percentage = 1,
+    FixedAmount = 2
 }

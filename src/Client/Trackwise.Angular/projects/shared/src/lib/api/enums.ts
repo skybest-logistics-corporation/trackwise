@@ -12,6 +12,7 @@ import type {
   BillingCycle,
   BookingLossReason,
   BookingStatus,
+  BreakpointMode,
   BusinessPartnerRole,
   CancellationParty,
   CashExpenseCategory,
@@ -55,6 +56,7 @@ import type {
   PaymentMethodType,
   PaymentStatus,
   PhilippineDlCode,
+  PricingModel,
   QuotationStatus,
   RateAgreementStatus,
   ReasoningEffort,
@@ -63,6 +65,7 @@ import type {
   SalaryType,
   ServiceLevel,
   SubscriptionStatus,
+  TariffDirection,
   TerminalType,
   TimeEntryType,
   TrailerType,
@@ -97,8 +100,26 @@ export const serviceLevelOptions: SelectOption<ServiceLevel>[] = [
 ];
 
 export const markupTypeOptions: SelectOption<MarkupType>[] = [
+  { label: "None", value: "none" as MarkupType },
   { label: "Percentage", value: "percentage" as MarkupType },
-  { label: "Flat", value: "flat" as MarkupType },
+  { label: "Fixed Amount", value: "fixed_amount" as MarkupType },
+];
+
+export const tariffDirectionOptions: SelectOption<TariffDirection>[] = [
+  { label: "Buy (Carrier Cost)", value: "buy" as TariffDirection },
+  { label: "Sell (Client Rate)", value: "sell" as TariffDirection },
+];
+
+export const pricingModelOptions: SelectOption<PricingModel>[] = [
+  { label: "Flat Fee", value: "flat" as PricingModel },
+  { label: "Per Unit", value: "per_unit" as PricingModel },
+  { label: "Percentage", value: "percentage" as PricingModel },
+  { label: "Breakpoint / Tiered", value: "breakpoint" as PricingModel },
+];
+
+export const breakpointModeOptions: SelectOption<BreakpointMode>[] = [
+  { label: "All Units", value: "all_units" as BreakpointMode },
+  { label: "Incremental", value: "incremental" as BreakpointMode },
 ];
 
 export const quotationStatusOptions: SelectOption<QuotationStatus>[] = [

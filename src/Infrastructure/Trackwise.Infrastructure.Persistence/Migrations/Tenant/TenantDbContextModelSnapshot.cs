@@ -976,6 +976,10 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("declared_cargo_value_php");
 
+                    b.Property<Guid?>("DeliveryLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivery_location_id");
+
                     b.Property<decimal?>("DepositRequiredPercent")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
@@ -1029,6 +1033,10 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("integer")
                         .HasColumnName("payment_terms_days");
 
+                    b.Property<Guid?>("PickupLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pickup_location_id");
+
                     b.Property<Guid?>("PickupSiteId")
                         .HasColumnType("uuid")
                         .HasColumnName("pickup_site_id");
@@ -1058,6 +1066,14 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("text")
                         .HasColumnName("reference_number");
 
+                    b.Property<DateTimeOffset?>("RequestedDeliveryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_delivery_at");
+
+                    b.Property<DateTimeOffset?>("RequestedPickupAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_pickup_at");
+
                     b.Property<bool>("RequiresCustomsBrokerage")
                         .HasColumnType("boolean")
                         .HasColumnName("requires_customs_brokerage");
@@ -1065,6 +1081,11 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                     b.Property<DateOnly?>("ServiceDate")
                         .HasColumnType("date")
                         .HasColumnName("service_date");
+
+                    b.Property<string>("ServiceScope")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("service_scope");
 
                     b.Property<string>("ShipmentType")
                         .IsRequired()
@@ -1114,6 +1135,12 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
 
                     b.HasIndex("CreditCheckStatus")
                         .HasDatabaseName("ix_bookings_credit_check_status");
+
+                    b.HasIndex("DeliveryLocationId")
+                        .HasDatabaseName("ix_bookings_delivery_location_id");
+
+                    b.HasIndex("PickupLocationId")
+                        .HasDatabaseName("ix_bookings_pickup_location_id");
 
                     b.HasIndex("PodId")
                         .HasDatabaseName("ix_bookings_pod_id");
@@ -1786,6 +1813,85 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasDatabaseName("ix_business_partners_updated_at");
 
                     b.ToTable("business_partners", (string)null);
+                });
+
+            modelBuilder.Entity("Trackwise.Domain.Entities.Carrier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("account_number");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("contact_email");
+
+                    b.Property<string>("ContactPhone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("contact_phone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("IataCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("iata_code");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ScacCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("scac_code");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_carriers");
+
+                    b.ToTable("carriers", (string)null);
                 });
 
             modelBuilder.Entity("Trackwise.Domain.Entities.CashFund", b =>
@@ -7445,6 +7551,10 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("declared_cargo_value_php");
 
+                    b.Property<Guid?>("DeliveryLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivery_location_id");
+
                     b.Property<string>("FreightMode")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -7475,6 +7585,10 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("notes");
+
+                    b.Property<Guid?>("PickupLocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pickup_location_id");
 
                     b.Property<Guid?>("PodId")
                         .HasColumnType("uuid")
@@ -7524,6 +7638,11 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("integer")
                         .HasColumnName("revision_number");
 
+                    b.Property<string>("ServiceScope")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("service_scope");
+
                     b.Property<string>("ShipmentType")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -7553,6 +7672,12 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
 
                     b.HasIndex("BranchId")
                         .HasDatabaseName("ix_quotations_branch_id");
+
+                    b.HasIndex("DeliveryLocationId")
+                        .HasDatabaseName("ix_quotations_delivery_location_id");
+
+                    b.HasIndex("PickupLocationId")
+                        .HasDatabaseName("ix_quotations_pickup_location_id");
 
                     b.HasIndex("PodId")
                         .HasDatabaseName("ix_quotations_pod_id");
@@ -8858,6 +8983,12 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AutoSyncWithSource")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("auto_sync_with_source");
+
                     b.Property<Guid?>("CarrierId")
                         .HasColumnType("uuid")
                         .HasColumnName("carrier_id");
@@ -8867,7 +8998,8 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnName("container_type_id");
 
                     b.Property<string>("ContractRef")
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("contract_ref");
 
                     b.Property<DateTime>("CreatedAt")
@@ -8896,6 +9028,11 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("character varying(50)")
                         .HasColumnName("destination_lane");
 
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("direction");
+
                     b.Property<DateOnly>("EffectiveFrom")
                         .HasColumnType("date")
                         .HasColumnName("effective_from");
@@ -8909,7 +9046,6 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnName("is_active");
 
                     b.Property<string>("Mode")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("mode");
 
@@ -8957,15 +9093,14 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                     b.HasKey("Id")
                         .HasName("pk_tariffs");
 
+                    b.HasIndex("CarrierId")
+                        .HasDatabaseName("ix_tariffs_carrier_id");
+
                     b.HasIndex("ContainerTypeId")
                         .HasDatabaseName("ix_tariffs_container_type_id");
 
                     b.HasIndex("CustomerId")
                         .HasDatabaseName("ix_tariffs_customer_id");
-
-                    b.HasIndex("Name", "Mode", "ServiceLevel", "CustomerId", "IsActive")
-                        .IsUnique()
-                        .HasDatabaseName("ix_tariffs_name_mode_service_level_customer_id_is_active");
 
                     b.ToTable("tariffs", (string)null);
                 });
@@ -9033,8 +9168,15 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AutoSyncWithSource")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("auto_sync_with_source");
+
                     b.Property<decimal>("BaseAmount")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
                         .HasColumnName("base_amount");
 
                     b.Property<string>("BreakpointJson")
@@ -9047,7 +9189,8 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnName("breakpoint_mode");
 
                     b.Property<decimal?>("BuyingRateAfterFreeDays")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
                         .HasColumnName("buying_rate_after_free_days");
 
                     b.Property<Guid>("ChargeCodeId")
@@ -9066,12 +9209,27 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnName("created_by");
 
                     b.Property<decimal?>("EstimatedBuyingAmount")
-                        .HasColumnType("numeric")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
                         .HasColumnName("estimated_buying_amount");
 
                     b.Property<int?>("FreeDays")
                         .HasColumnType("integer")
                         .HasColumnName("free_days");
+
+                    b.Property<DateTimeOffset?>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_synced_at");
+
+                    b.Property<string>("MarkupType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("markup_type");
+
+                    b.Property<decimal?>("MarkupValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("markup_value");
 
                     b.Property<decimal?>("Maximum")
                         .HasPrecision(18, 2)
@@ -9084,8 +9242,8 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnName("minimum");
 
                     b.Property<decimal?>("Percentage")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
                         .HasColumnName("percentage");
 
                     b.Property<string>("PercentageBase")
@@ -9099,9 +9257,13 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasColumnName("pricing_model");
 
                     b.Property<decimal?>("RateAfterFreeDays")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
                         .HasColumnName("rate_after_free_days");
+
+                    b.Property<Guid?>("SourceTariffRateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_tariff_rate_id");
 
                     b.Property<Guid>("TariffId")
                         .HasColumnType("uuid")
@@ -9127,6 +9289,10 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
 
                     b.HasIndex("ChargeCodeId")
                         .HasDatabaseName("ix_tariff_rates_charge_code_id");
+
+                    b.HasIndex("SourceTariffRateId")
+                        .HasDatabaseName("ix_tariff_rates_source_tariff_rate_id")
+                        .HasFilter("source_tariff_rate_id IS NOT NULL");
 
                     b.HasIndex("TariffId", "ChargeCodeId")
                         .HasDatabaseName("ix_tariff_rates_tariff_id_charge_code_id");
@@ -11880,6 +12046,16 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .IsRequired()
                         .HasConstraintName("fk_bookings_customers_customer_id");
 
+                    b.HasOne("Trackwise.Domain.Entities.Location", "DeliveryLocation")
+                        .WithMany()
+                        .HasForeignKey("DeliveryLocationId")
+                        .HasConstraintName("fk_bookings_location_delivery_location_id");
+
+                    b.HasOne("Trackwise.Domain.Entities.Location", "PickupLocation")
+                        .WithMany()
+                        .HasForeignKey("PickupLocationId")
+                        .HasConstraintName("fk_bookings_location_pickup_location_id");
+
                     b.HasOne("Trackwise.Domain.Entities.Terminal", "Pod")
                         .WithMany()
                         .HasForeignKey("PodId")
@@ -12033,7 +12209,11 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
 
                     b.Navigation("Customer");
 
+                    b.Navigation("DeliveryLocation");
+
                     b.Navigation("Lane");
+
+                    b.Navigation("PickupLocation");
 
                     b.Navigation("Pod");
 
@@ -12865,6 +13045,16 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .IsRequired()
                         .HasConstraintName("fk_quotations_customers_customer_id");
 
+                    b.HasOne("Trackwise.Domain.Entities.Location", "DeliveryLocation")
+                        .WithMany()
+                        .HasForeignKey("DeliveryLocationId")
+                        .HasConstraintName("fk_quotations_location_delivery_location_id");
+
+                    b.HasOne("Trackwise.Domain.Entities.Location", "PickupLocation")
+                        .WithMany()
+                        .HasForeignKey("PickupLocationId")
+                        .HasConstraintName("fk_quotations_location_pickup_location_id");
+
                     b.HasOne("Trackwise.Domain.Entities.Terminal", "Pod")
                         .WithMany()
                         .HasForeignKey("PodId")
@@ -13043,7 +13233,11 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
 
                     b.Navigation("Customer");
 
+                    b.Navigation("DeliveryLocation");
+
                     b.Navigation("Lane");
+
+                    b.Navigation("PickupLocation");
 
                     b.Navigation("Pod");
 
@@ -13305,6 +13499,12 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
 
             modelBuilder.Entity("Trackwise.Domain.Entities.Tariff", b =>
                 {
+                    b.HasOne("Trackwise.Domain.Entities.Carrier", "Carrier")
+                        .WithMany("Tariffs")
+                        .HasForeignKey("CarrierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tariffs_carriers_carrier_id");
+
                     b.HasOne("Trackwise.Domain.Entities.ContainerType", "ContainerType")
                         .WithMany()
                         .HasForeignKey("ContainerTypeId")
@@ -13316,6 +13516,8 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_tariffs_customers_customer_id");
+
+                    b.Navigation("Carrier");
 
                     b.Navigation("ContainerType");
 
@@ -13341,6 +13543,12 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .IsRequired()
                         .HasConstraintName("fk_tariff_rates_charge_codes_charge_code_id");
 
+                    b.HasOne("Trackwise.Domain.Entities.TariffRate", "SourceTariffRate")
+                        .WithMany()
+                        .HasForeignKey("SourceTariffRateId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_tariff_rates_tariff_rates_source_tariff_rate_id");
+
                     b.HasOne("Trackwise.Domain.Entities.Tariff", "Tariff")
                         .WithMany("Rates")
                         .HasForeignKey("TariffId")
@@ -13349,6 +13557,8 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                         .HasConstraintName("fk_tariff_rates_tariffs_tariff_id");
 
                     b.Navigation("ChargeCode");
+
+                    b.Navigation("SourceTariffRate");
 
                     b.Navigation("Tariff");
                 });
@@ -13925,6 +14135,11 @@ namespace Trackwise.Infrastructure.Persistence.Migrations.Tenant
                     b.Navigation("Drops");
 
                     b.Navigation("Events");
+                });
+
+            modelBuilder.Entity("Trackwise.Domain.Entities.Carrier", b =>
+                {
+                    b.Navigation("Tariffs");
                 });
 
             modelBuilder.Entity("Trackwise.Domain.Entities.CashFund", b =>

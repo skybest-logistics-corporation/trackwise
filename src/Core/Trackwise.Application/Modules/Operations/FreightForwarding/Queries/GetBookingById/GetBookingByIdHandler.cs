@@ -21,6 +21,8 @@ internal sealed class GetBookingByIdHandler(ITenantUnitOfWork tenantUow)
             .Include(b => b.Documents)
             .Include(b => b.Pol)
             .Include(b => b.Pod)
+            .Include(b => b.PickupLocation)
+            .Include(b => b.DeliveryLocation)
             .Include(b => b.Events)
             .FirstOrDefaultAsync(b => b.Id == req.Id, ct);
 

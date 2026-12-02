@@ -1,6 +1,15 @@
 import { Component, input, output, signal } from "@angular/core";
-import { type FreightMode, type ServiceLevel, type TruckType } from "@trackwise/shared/api";
-import { freightModeOptions, serviceLevelOptions } from "@trackwise/shared/api/enums";
+import {
+  type FreightMode,
+  type ServiceLevel,
+  type TariffDirection,
+  type TruckType,
+} from "@trackwise/shared/api";
+import {
+  freightModeOptions,
+  serviceLevelOptions,
+  tariffDirectionOptions,
+} from "@trackwise/shared/api/enums";
 import {
   Card,
   Grid,
@@ -17,6 +26,7 @@ export interface TariffsFilterState {
   serviceLevel: ServiceLevel | null;
   isActive: boolean | null;
   truckType: TruckType | null;
+  direction: TariffDirection | null;
 }
 
 @Component({
@@ -34,6 +44,7 @@ export class TariffsFilterPanel {
   protected readonly selectedTruckType = signal<TruckType | null>(null);
   protected readonly selectedServiceLevel = signal<ServiceLevel | null>(null);
   protected readonly selectedStatus = signal<boolean | null>(true);
+  protected readonly selectedDirection = signal<TariffDirection | null>(null);
 
   protected readonly freightModeFilterOptions = [
     { label: "All Modes", value: null },
@@ -49,6 +60,11 @@ export class TariffsFilterPanel {
     ...serviceLevelOptions,
   ];
 
+  protected readonly directionFilterOptions = [
+    { label: "All Directions", value: null },
+    ...tariffDirectionOptions,
+  ];
+
   protected readonly statusOptions = [
     { label: "All Statuses", value: null },
     { label: "Active", value: true },
@@ -59,7 +75,8 @@ export class TariffsFilterPanel {
     return (
       this.selectedMode() !== null ||
       this.selectedServiceLevel() !== null ||
-      this.selectedStatus() !== null
+      this.selectedStatus() !== null ||
+      this.selectedDirection() !== null
     );
   }
 
@@ -86,10 +103,16 @@ export class TariffsFilterPanel {
     this.emitFilters();
   }
 
+  protected onDirectionChanged(value: TariffDirection | null): void {
+    this.selectedDirection.set(value);
+    this.emitFilters();
+  }
+
   protected clearFilters(): void {
     this.selectedMode.set(null);
     this.selectedServiceLevel.set(null);
     this.selectedStatus.set(null);
+    this.selectedDirection.set(null);
 
     this.emitFilters();
   }
@@ -100,6 +123,7 @@ export class TariffsFilterPanel {
       serviceLevel: this.selectedServiceLevel(),
       truckType: this.selectedTruckType(),
       isActive: this.selectedStatus(),
+      direction: this.selectedDirection(),
     });
   }
 }

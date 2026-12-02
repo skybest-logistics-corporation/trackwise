@@ -838,7 +838,7 @@ public class BookingTests
         branchId: Guid.NewGuid(),
         referenceNumber: "QT-26-DOMMNL-00010",
         currency: "USD",
-        mode: TransportMode.Road,
+        mode: TransportMode.Ocean,
         freightMode: FreightMode.Domestic,
         shipmentType: ShipmentType.FTL,
         incoterm: Incoterm.DAP,

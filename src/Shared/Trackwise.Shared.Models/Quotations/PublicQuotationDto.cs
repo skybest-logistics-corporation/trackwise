@@ -22,8 +22,15 @@ public class PublicQuotationDto
     public FreightMode FreightMode { get; set; }
     public ShipmentType ShipmentType { get; set; }
     public Incoterm Incoterm { get; set; }
+    public ServiceScope ServiceScope { get; set; }
     public List<RouteStopSummaryDto> Stops { get; set; } = [];
     public decimal? TotalDistanceKm { get; set; }
+
+    // Non-road: main carriage + door legs (names only for the public page)
+    public TerminalSummaryDto? Pol { get; set; }
+    public TerminalSummaryDto? Pod { get; set; }
+    public string? PickupLocationName { get; set; }
+    public string? DeliveryLocationName { get; set; }
 
     // Cargo profile
     public string? Commodity { get; set; }
