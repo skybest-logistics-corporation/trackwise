@@ -36,6 +36,9 @@ public sealed class MondayTenantBoards
     /// <summary>The real MARKETING boards the CCL Sales report reads (read-only); null when not set up.</summary>
     public CclSalesBoards? Sales { get; set; }
 
+    /// <summary>The CCL operations boards the CCL Operations report reads (read-only); null when not set up.</summary>
+    public CclOperationsBoards? Operations { get; set; }
+
     /// <summary>The boards in sync order: a booking is priced from its tariff line, so tariffs come first.</summary>
     public IEnumerable<(MondayBoardKind Kind, long BoardId)> InSyncOrder()
     {

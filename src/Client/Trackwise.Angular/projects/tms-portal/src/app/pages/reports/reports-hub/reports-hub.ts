@@ -79,6 +79,13 @@ export class ReportsHubComponent {
             icon: "users",
             route: "/reports/ccl-sales",
           },
+          {
+            title: "CCL Operations",
+            description:
+              "Tonnage per client, drops on time vs cut-off, temperatures, loading checks and crew pay from the CCL boards on Monday.",
+            icon: "package",
+            route: "/reports/ccl-operations",
+          },
         ],
       },
       {

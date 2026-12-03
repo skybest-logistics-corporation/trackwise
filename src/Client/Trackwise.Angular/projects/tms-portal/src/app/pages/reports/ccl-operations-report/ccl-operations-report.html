@@ -1,0 +1,310 @@
+<ui-page-header
+  title="CCL Operations"
+  subtitle="Trips, tonnage, cut-offs, temperatures, loading checks and crew pay from the CCL boards on Monday, read as they are (nothing is changed on Monday)"
+>
+  <ui-date-range-picker [dates]="dates()" (datesChange)="onDateRangeChange($event)" />
+  <ui-button
+    icon="refresh-cw"
+    label="Read Monday again"
+    appearance="outlined"
+    [loading]="isRefreshing()"
+    (click)="refresh()"
+  />
+</ui-page-header>
+
+@if (isLoading()) {
+  <ui-grid container>
+    @for (item of [1, 2, 3, 4]; track item) {
+      <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-6">
+        <ui-skeleton height="120px" />
+      </ui-grid>
+    }
+  </ui-grid>
+} @else if (error()) {
+  <ui-alert intent="danger" title="Report unavailable">{{ error() }}</ui-alert>
+} @else if (data(); as report) {
+  <p class="text-muted-foreground mb-4 text-sm">
+    Deliveries from {{ report.from | date: "mediumDate" }} to {{ report.to | date: "mediumDate" }}.
+    Read from Monday {{ report.readAt | date: "medium" }}.
+  </p>
+
+  @for (problem of report.problems ?? []; track problem) {
+    <ui-alert intent="danger" class="mb-4">{{ problem }}</ui-alert>
+  }
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, sm: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="package"
+        label="Tons delivered"
+        [value]="tons(report.summary?.kilos)"
+        color="blue"
+        [tooltip]="
+          (report.summary?.trips ?? 0) + ' trips, ' + (report.summary?.drops ?? 0) + ' drops'
+        "
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, sm: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="clock"
+        label="Drops on time (cut-off)"
+        [value]="pct(report.summary?.onTimePercent)"
+        color="green"
+        [tooltip]="(report.summary?.lateDrops ?? 0) + ' drops arrived after their cut-off'"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, sm: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="trending-up"
+        label="Temperature within range"
+        [value]="pct(report.summary?.tempOkPercent)"
+        color="orange"
+        [tooltip]="
+          (report.summary?.tempOutOfRange ?? 0) +
+          ' of ' +
+          (report.summary?.tempChecked ?? 0) +
+          ' checked drops outside the client\'s range'
+        "
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, sm: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="file-text"
+        label="Weight loss (kg)"
+        [value]="report.summary?.weightLossKilos ?? 0"
+        color="red"
+        [tooltip]="
+          (report.summary?.tripsWithWeightLoss ?? 0) +
+          ' trips; ' +
+          (report.summary?.missingQty ?? 0) +
+          ' items missing at loading'
+        "
+      />
+    </ui-grid>
+  </ui-grid>
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, lg: 8 }" class="mb-6">
+      <ui-dashboard-card title="Tons delivered per day" icon="chart-column" iconColor="blue">
+        <ui-chart type="bar" [data]="dayChartData()" [options]="barOptions" style="height: 300px" />
+      </ui-dashboard-card>
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, lg: 4 }" class="mb-6">
+      <ui-dashboard-card
+        [title]="'Units on ' + (report.unitsDay | date: 'MMM d')"
+        icon="package"
+        iconColor="blue"
+      >
+        <ui-data-table [value]="report.units ?? []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Unit status</th>
+              <th>Units</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>{{ row.label }}</td>
+              <td>{{ row.count | number }}</td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+        <p class="text-muted-foreground mt-3 text-sm">
+          Average {{ report.summary?.avgDwellMinutes ?? "-" }} min at an outlet,
+          {{ report.summary?.avgTripHours ?? "-" }} h per trip garage to garage.
+        </p>
+      </ui-dashboard-card>
+    </ui-grid>
+  </ui-grid>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Tonnage and service by client" icon="users" iconColor="blue">
+      <ui-data-table [value]="report.clients ?? []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Client</th>
+            <th>Trips</th>
+            <th>Drops</th>
+            <th>Tons</th>
+            <th>On time</th>
+            <th>Temp in range</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.client }}</td>
+            <td>{{ row.trips | number }}</td>
+            <td>{{ row.drops | number }}</td>
+            <td>{{ tons(row.kilos) | number: "1.2-2" }}</td>
+            <td>
+              <ui-badge
+                [value]="pct(row.onTimePercent)"
+                [severity]="percentIntent(row.onTimePercent)"
+              />
+            </td>
+            <td>
+              <ui-badge
+                [value]="pct(row.tempOkPercent)"
+                [severity]="percentIntent(row.tempOkPercent)"
+              />
+            </td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Late or out-of-range drops" icon="clock" iconColor="orange">
+      <ui-data-table [value]="report.exceptions ?? []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Date</th>
+            <th>Client</th>
+            <th>Unit</th>
+            <th>Outlet</th>
+            <th>Cut-off</th>
+            <th>Arrived</th>
+            <th>Temp</th>
+            <th>Required</th>
+            <th>Issue</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.date | date: "mediumDate" }}</td>
+            <td>{{ row.client }}</td>
+            <td>
+              @if (row.url) {
+                <a [href]="row.url" target="_blank" rel="noopener" class="underline">
+                  {{ row.plate }}
+                </a>
+              } @else {
+                {{ row.plate }}
+              }
+            </td>
+            <td>{{ row.outlet }}</td>
+            <td>{{ row.cutoff }}</td>
+            <td>{{ row.arrival }}</td>
+            <td>{{ row.temp }}</td>
+            <td>{{ row.range }}</td>
+            <td><ui-badge [value]="row.issue" [severity]="issueIntent(row.issue)" /></td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Loading checks" icon="file-text" iconColor="orange">
+      <ui-data-table [value]="report.loadingChecks ?? []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Date</th>
+            <th>Unit</th>
+            <th>Client</th>
+            <th>Qty on DR</th>
+            <th>Loaded</th>
+            <th>Missing</th>
+            <th>Kg loaded</th>
+            <th>Kg delivered</th>
+            <th>Weight loss</th>
+            <th>Reason / action</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.date | date: "mediumDate" }}</td>
+            <td>{{ row.plate }}</td>
+            <td>{{ row.client }}</td>
+            <td>{{ row.qtyOnDr }}</td>
+            <td>{{ row.qtyLoaded }}</td>
+            <td>
+              @if (row.missing > 0) {
+                <ui-badge [value]="row.missing + ''" severity="danger" />
+              } @else {
+                {{ row.missing }}
+              }
+            </td>
+            <td>{{ row.kilosLoaded }}</td>
+            <td>{{ row.kilosDelivered }}</td>
+            <td>{{ row.weightLoss }}</td>
+            <td>{{ row.note }}</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <ui-grid container spacing="2" class="mb-6">
+    @for (
+      group of [
+        { title: "Drivers", rows: drivers() },
+        { title: "Helpers", rows: helpers() },
+      ];
+      track group.title
+    ) {
+      <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+        <ui-dashboard-card
+          [title]="group.title + ': trips, service and pay'"
+          icon="users"
+          iconColor="blue"
+        >
+          <ui-data-table [value]="group.rows" [paginator]="true" [rows]="10">
+            <ng-template #header>
+              <tr>
+                <th>Name</th>
+                <th>Days</th>
+                <th>Trips</th>
+                <th>On time</th>
+                <th>Temp in range</th>
+                <th>Allowance</th>
+                <th>Pay</th>
+              </tr>
+            </ng-template>
+            <ng-template #body let-row>
+              <tr>
+                <td>{{ row.name }}</td>
+                <td>{{ row.days }}</td>
+                <td>{{ row.trips }}</td>
+                <td>{{ pct(row.onTimePercent) }}</td>
+                <td>{{ pct(row.tempOkPercent) }}</td>
+                <td>{{ amount(row.allowance) }}</td>
+                <td>{{ amount(row.pay) }}</td>
+              </tr>
+            </ng-template>
+          </ui-data-table>
+        </ui-dashboard-card>
+      </ui-grid>
+    }
+  </ui-grid>
+
+  <ui-dashboard-card title="Boards read" icon="refresh-cw" iconColor="blue">
+    <ui-data-table [value]="report.boards ?? []" [paginator]="false">
+      <ng-template #header>
+        <tr>
+          <th>Board</th>
+          <th>Name on Monday</th>
+          <th>Rows</th>
+          <th>Last changed on Monday</th>
+          <th>Read</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>{{ row.board }}</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.rows | number }}</td>
+          <td>{{ row.updatedAt | date: "mediumDate" }}</td>
+          <td>
+            @if (row.error) {
+              <ui-badge [value]="row.error" severity="danger" />
+            } @else {
+              <ui-badge value="OK" severity="success" />
+            }
+          </td>
+        </tr>
+      </ng-template>
+    </ui-data-table>
+  </ui-dashboard-card>
+}
