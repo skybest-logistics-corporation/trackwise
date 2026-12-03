@@ -1,0 +1,354 @@
+<ui-page-header
+  title="CCL Sales"
+  subtitle="Deals, quotations and follow-ups from the CCL Marketing boards on Monday, read as they are (nothing is changed on Monday)"
+>
+  <ui-button
+    icon="refresh-cw"
+    label="Read Monday again"
+    appearance="outlined"
+    [loading]="isRefreshing()"
+    (click)="refresh()"
+  />
+</ui-page-header>
+
+@if (isLoading()) {
+  <ui-grid container>
+    @for (item of [1, 2, 3, 4]; track item) {
+      <ui-grid [size]="{ xs: 12, md: 6, lg: 3 }" class="mb-6">
+        <ui-skeleton height="120px" />
+      </ui-grid>
+    }
+  </ui-grid>
+} @else if (error()) {
+  <ui-alert intent="danger" title="Report unavailable">{{ error() }}</ui-alert>
+} @else if (data(); as report) {
+  <p class="text-muted-foreground mb-4 text-sm">
+    Read from Monday {{ report.readAt | date: "medium" }}. A deal or quote with no update for
+    {{ report.staleDays }} days counts as stale.
+  </p>
+
+  @for (board of quietBoards(); track board.name) {
+    <ui-alert intent="warning" class="mb-4" title="Board not kept up to date">
+      Nobody has changed {{ board.name }} for {{ board.days }} days, so what this report shows from
+      it may be out of date.
+    </ui-alert>
+  }
+  @for (problem of report.problems ?? []; track problem) {
+    <ui-alert intent="danger" class="mb-4">{{ problem }}</ui-alert>
+  }
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, sm: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="file-text"
+        label="Open deals"
+        [value]="report.openDeals ?? 0"
+        color="blue"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, sm: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="clock"
+        [label]="'No update in ' + report.staleDays + '+ days'"
+        [value]="report.staleDeals ?? 0"
+        color="red"
+        tooltip="Open deals nobody has touched on Monday (row, stage subitems or follow-up dates) for that long"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, sm: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="file-text"
+        label="Quotations still open"
+        [value]="report.openQuotes ?? 0"
+        color="orange"
+        tooltip="Rate Offer list rows not marked Done"
+      />
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, sm: 6, lg: 3 }" class="mb-4">
+      <app-stat-card
+        icon="trending-up"
+        label="Won this month"
+        [value]="report.wonThisMonth ?? 0"
+        color="green"
+        tooltip="Deals that reached Closed Deal (done) or Booking this month"
+      />
+    </ui-grid>
+  </ui-grid>
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="Deals by stage" icon="chart-column" iconColor="blue">
+        <ui-chart
+          type="bar"
+          [data]="stageChartData()"
+          [options]="barOptions"
+          style="height: 300px"
+        />
+      </ui-dashboard-card>
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="By salesperson" icon="users" iconColor="blue">
+        <ui-data-table [value]="report.owners ?? []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Salesperson</th>
+              <th>Open deals</th>
+              <th>No recent update</th>
+              <th>Won</th>
+              <th>Open quotes</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>{{ row.owner }}</td>
+              <td>{{ row.openDeals | number }}</td>
+              <td>
+                @if (row.staleDeals > 0) {
+                  <ui-badge [value]="row.staleDeals + ''" severity="danger" />
+                } @else {
+                  0
+                }
+              </td>
+              <td>{{ row.won | number }}</td>
+              <td>{{ row.openQuotes | number }}</td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+      </ui-dashboard-card>
+    </ui-grid>
+  </ui-grid>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Deals" icon="file-text" iconColor="orange">
+      <ui-toggle-group
+        class="mb-4"
+        ariaLabel="Which deals to show"
+        [options]="dealFilterOptions"
+        [value]="dealFilter()"
+        (valueChange)="setDealFilter($event)"
+      />
+      <ui-data-table [value]="deals()" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Prospect / client</th>
+            <th>Stage</th>
+            <th>Salesperson</th>
+            <th>Group</th>
+            <th>Last update</th>
+            <th>Days</th>
+            <th>Latest note</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>
+              @if (row.url) {
+                <a [href]="row.url" target="_blank" rel="noopener" class="underline">
+                  {{ row.name }}
+                </a>
+              } @else {
+                {{ row.name }}
+              }
+            </td>
+            <td>
+              <ui-badge [value]="row.stage" [severity]="stageSeverity(row.stage, row.isOpen)" />
+              @if (row.stageStatus) {
+                <span class="text-muted-foreground ml-1 text-xs">{{ row.stageStatus }}</span>
+              }
+            </td>
+            <td>{{ row.owners }}</td>
+            <td>{{ row.source }}</td>
+            <td>{{ row.lastUpdate | date: "mediumDate" }}</td>
+            <td>{{ row.daysSinceUpdate }}</td>
+            <td class="max-w-xs truncate" [title]="row.note ?? ''">{{ row.note }}</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Quotations still open" icon="clock" iconColor="orange">
+      <ui-data-table [value]="openQuotes()" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Quotation</th>
+            <th>Client</th>
+            <th>Sent</th>
+            <th>Days waiting</th>
+            <th>Round</th>
+            <th>Status</th>
+            <th>Remarks</th>
+            <th>Salesperson</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>
+              @if (row.url) {
+                <a [href]="row.url" target="_blank" rel="noopener" class="underline">
+                  {{ row.reference }}
+                </a>
+              } @else {
+                {{ row.reference }}
+              }
+            </td>
+            <td>{{ row.client }}</td>
+            <td>{{ row.sentDate | date: "mediumDate" }}</td>
+            <td>{{ row.daysWaiting }}</td>
+            <td>{{ row.round }}</td>
+            <td>
+              <ui-badge [value]="row.status ?? '(blank)'" [severity]="statusSeverity(row.status)" />
+            </td>
+            <td>{{ row.remarks }}</td>
+            <td>{{ row.owners }}</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <ui-grid container spacing="2" class="mb-6">
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="Leads by source" icon="table" iconColor="blue">
+        <ui-data-table [value]="report.sources ?? []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Group on the board</th>
+              <th>Deals</th>
+              <th>Still open</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td>{{ row.label }}</td>
+              <td>{{ row.count | number }}</td>
+              <td>{{ row.open | number }}</td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+      </ui-dashboard-card>
+    </ui-grid>
+    <ui-grid [size]="{ xs: 12, lg: 6 }" class="mb-6">
+      <ui-dashboard-card title="Clients by status" icon="users" iconColor="blue">
+        <ui-data-table [value]="report.clientStatuses ?? []" [paginator]="false">
+          <ng-template #header>
+            <tr>
+              <th>Status on the client list</th>
+              <th>Clients</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr>
+              <td><ui-badge [value]="row.label" [severity]="statusSeverity(row.label)" /></td>
+              <td>{{ row.count | number }}</td>
+            </tr>
+          </ng-template>
+        </ui-data-table>
+      </ui-dashboard-card>
+    </ui-grid>
+  </ui-grid>
+
+  <div class="mb-6">
+    <ui-dashboard-card title="Client list" icon="users" iconColor="blue">
+      <ui-data-table [value]="report.clients ?? []" [paginator]="true" [rows]="10">
+        <ng-template #header>
+          <tr>
+            <th>Client</th>
+            <th>Status</th>
+            <th>Salesperson</th>
+            <th>Service</th>
+            <th>Booking frequency</th>
+            <th>Contract</th>
+            <th>2026 rates</th>
+            <th>Open deals</th>
+            <th>Quotations</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>
+              @if (row.url) {
+                <a [href]="row.url" target="_blank" rel="noopener" class="underline">
+                  {{ row.name }}
+                </a>
+              } @else {
+                {{ row.name }}
+              }
+            </td>
+            <td>
+              <ui-badge [value]="row.status ?? '(blank)'" [severity]="statusSeverity(row.status)" />
+            </td>
+            <td>{{ row.owners }}</td>
+            <td>{{ row.service }}</td>
+            <td>{{ row.frequency }}</td>
+            <td>{{ row.hasContract ? "Yes" : "-" }}</td>
+            <td>{{ row.ratesUpdated ? "Yes" : "-" }}</td>
+            <td>{{ row.openDeals | number }}</td>
+            <td>{{ row.quotes | number }}</td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <div class="mb-6">
+    <ui-dashboard-card
+      title="Booth leads (cold storage inquiry form)"
+      icon="file-text"
+      iconColor="blue"
+    >
+      <ui-data-table [value]="report.boothLeads ?? []" [paginator]="false">
+        <ng-template #header>
+          <tr>
+            <th>Name</th>
+            <th>Company</th>
+            <th>Services</th>
+            <th>Date</th>
+            <th>Status</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>{{ row.name }}</td>
+            <td>{{ row.company }}</td>
+            <td>{{ row.services }}</td>
+            <td>{{ row.date | date: "mediumDate" }}</td>
+            <td>
+              <ui-badge [value]="row.status ?? '(blank)'" [severity]="statusSeverity(row.status)" />
+            </td>
+          </tr>
+        </ng-template>
+      </ui-data-table>
+    </ui-dashboard-card>
+  </div>
+
+  <ui-dashboard-card title="Boards read" icon="refresh-cw" iconColor="blue">
+    <ui-data-table [value]="report.boards ?? []" [paginator]="false">
+      <ng-template #header>
+        <tr>
+          <th>Board</th>
+          <th>Name on Monday</th>
+          <th>Rows</th>
+          <th>Last changed on Monday</th>
+          <th>Read</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>{{ row.board }}</td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.rows | number }}</td>
+          <td>{{ row.updatedAt | date: "mediumDate" }}</td>
+          <td>
+            @if (row.error) {
+              <ui-badge [value]="row.error" severity="danger" />
+            } @else {
+              <ui-badge value="OK" severity="success" />
+            }
+          </td>
+        </tr>
+      </ng-template>
+    </ui-data-table>
+  </ui-dashboard-card>
+}

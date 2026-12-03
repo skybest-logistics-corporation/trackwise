@@ -125,6 +125,16 @@ export const reportsRoutes: Routes = [
         },
       },
       {
+        path: "ccl-sales",
+        loadComponent: () =>
+          import("./ccl-sales-report/ccl-sales-report").then((m) => m.CclSalesReportComponent),
+        canActivate: [authGuard],
+        data: {
+          breadcrumb: "CCL Sales",
+          permission: Permission.Stat.View,
+        },
+      },
+      {
         path: "rate-offers",
         loadComponent: () =>
           import("./rate-offers-report/rate-offers-report").then(

@@ -15,6 +15,11 @@ public static class Registrar
             client.BaseAddress = new Uri(MondayClient.Endpoint);
             client.Timeout = TimeSpan.FromSeconds(60);
         });
+        services.AddHttpClient<IMondayBoardReader, MondayBoardReader>(client =>
+        {
+            client.BaseAddress = new Uri(MondayClient.Endpoint);
+            client.Timeout = TimeSpan.FromSeconds(60);
+        });
         return services;
     }
 }
