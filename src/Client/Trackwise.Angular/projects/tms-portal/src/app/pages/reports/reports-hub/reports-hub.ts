@@ -72,6 +72,13 @@ export class ReportsHubComponent {
             icon: "calendar",
             route: "/reports/ccl-pipeline",
           },
+          {
+            title: "CCL Sales",
+            description:
+              "Deals, quotations and follow-ups from the CCL Marketing boards on Monday: stages, salespeople, deals with no recent update.",
+            icon: "users",
+            route: "/reports/ccl-sales",
+          },
         ],
       },
       {

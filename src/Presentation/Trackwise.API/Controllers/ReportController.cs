@@ -139,6 +139,20 @@ public class ReportController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
+    /// CCL Sales: deals, quotations, clients and booth leads read live from the MARKETING boards on
+    /// Monday (never written to), with stages, stale follow-ups and per-salesperson counts
+    /// </summary>
+    [HttpGet("ccl-sales", Name = "GetCclSalesReport")]
+    [ProducesResponseType(typeof(CclSalesReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [Authorize(Policy = Permission.Stat.View)]
+    public async Task<IActionResult> GetCclSalesReport([FromQuery] CclSalesReportQuery request)
+    {
+        var result = await mediator.Send(request);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromResult(result));
+    }
+
+    /// <summary>
     /// Sync now: reads the company's CCL boards from Monday straight away instead of waiting for
     /// the next catch-up run
     /// </summary>

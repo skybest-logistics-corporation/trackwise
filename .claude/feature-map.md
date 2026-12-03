@@ -706,6 +706,27 @@ build script `Documents\monday-export\ccl-sync\build_boards.py` (`MondayBoardSch
   webhook is logged at "now" and replaced by the activity log's exact time and author on the next catch-up
 - Tests: `Application.Tests/Monday/`
 
+### CCL Sales report (real MARKETING boards on Monday, read-only)
+
+Management's view of the real sales boards in the Cold Chain workspace's MARKETING folder
+(TELEMARKETING (CCL & FORWARDING), Rate Offer Reference list, CCL CLIENT UPDATE, COLD STORAGE INQUIRY).
+Read live on request and reused for 10 minutes; nothing is stored and **nothing is written to Monday**,
+so staff keep working exactly as before. Board ids, stale threshold, account URL and short-name aliases
+for salespeople come from `MondaySync:Tenants:N:Sales`; column ids default to the real boards (`CclSalesColumns`).
+
+- Abstractions: `IMondayBoardReader` (read-only: no write method, and `MondayBoardReader.ReadAsync` refuses
+  anything but a query), `CclSalesBoards`, `CclSalesColumns`
+- Infrastructure: `Infrastructure.Integrations.Monday/MondayBoardReader.cs`; `MondayTransport.cs` is the
+  HTTP/GraphQL plumbing shared with `MondayClient`
+- Application: `Modules/Platform/Reports/Queries/CclSales/` - `CclSalesReportHandler` (read + cache),
+  `CclSalesReportBuilder` (the report), `CclDealStages` (a deal's stage = furthest stage subitem with a
+  status or date; won = Booking, or Closed Deal done), `CclSalesNames` / `CclClientMatcher` (split "WENG, JULIE",
+  expand aliases, match free-typed client names to the client list)
+- API/UI: `ReportController` `GET /reports/ccl-sales?Refresh=`, `tms-portal/pages/reports/ccl-sales-report/`
+- **Trap**: "last update" is the latest of the row's and subitems' `updated_at` and any follow-up date typed
+  on a subitem up to today - a future follow-up date doesn't count
+- Tests: `Application.Tests/Monday/CclSalesReportBuilderTests.cs` (made-up data; no real client data in git)
+
 ### Accounting sync (QBO)
 
 - Domain: `Entities/Accounting/` (`AccountingProviderConfiguration`, `QboEntityMapping`)
