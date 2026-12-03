@@ -727,6 +727,26 @@ for salespeople come from `MondaySync:Tenants:N:Sales`; column ids default to th
   on a subitem up to today - a future follow-up date doesn't count
 - Tests: `Application.Tests/Monday/CclSalesReportBuilderTests.cs` (made-up data; no real client data in git)
 
+### CCL Operations report (booking / dispatch / delivery boards on Monday, read-only)
+
+Management's view of CCL operations: tonnage per client and day, drops on time vs cut-off, arrival temperature
+vs the client's range, loading checks (qty on DR vs loaded, kilos loaded vs delivered), dwell time, units by
+status, and driver/helper pay. Same read-only pattern as CCL Sales (live read, 10-minute reuse, nothing stored,
+nothing written). Config `MondaySync:Tenants:N:Operations` (`CclOperationsBoards`): booking, dispatch and delivery
+monitoring boards plus optional client master (temp range) and drivers & helpers master (2T/4T allowance, base
+pay); column ids default to the real boards (`CclOperationsColumns`), `x_*` ids are the columns added for this
+report - while a board lacks them the report leaves those figures out. Dev points at the TEST copies.
+
+- Application: `Modules/Platform/Reports/Queries/CclOperations/` - `CclOperationsReportHandler`,
+  `CclOperationsReportBuilder` (follows trip -> dispatch -> booking links for the client; computes on-time,
+  temperature, weight loss and pay itself instead of reading Monday formulas, which the API returns empty),
+  `CclOpsValues` (day from group titles like "DECEMBER 3 -THURSDAY", times, temperatures, truck size from "(4T)")
+- `MondayBoardReader` also reads `linked_item_ids` (BoardRelationValue) for rows and subitems
+- API/UI: `GET /reports/ccl-operations?From=&To=&Refresh=`, `tms-portal/pages/reports/ccl-operations-report/`
+- **Trap**: dispatch day groups have no year ("DECEMBER 3 -THURSDAY"); the year is the one nearest the row's
+  created date
+- Tests: `Application.Tests/Monday/CclOperationsReportBuilderTests.cs` (made-up data)
+
 ### Accounting sync (QBO)
 
 - Domain: `Entities/Accounting/` (`AccountingProviderConfiguration`, `QboEntityMapping`)

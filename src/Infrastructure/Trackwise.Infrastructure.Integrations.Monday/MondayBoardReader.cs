@@ -18,8 +18,8 @@ internal sealed class MondayBoardReader(
 
     private const string RowFields = """
         id name state created_at updated_at group { title }
-        column_values { id type text value }
-        subitems { id name updated_at column_values { id type text value } }
+        column_values { id type text value ... on BoardRelationValue { linked_item_ids } }
+        subitems { id name updated_at column_values { id type text value ... on BoardRelationValue { linked_item_ids } } }
         """;
 
     public async Task<MondayBoardRead> ReadBoardAsync(long boardId, CancellationToken ct = default)

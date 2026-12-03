@@ -28162,6 +28162,61 @@
         }
       }
     },
+    "/reports/ccl-operations": {
+      "get": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "GetCclOperationsReport",
+        "parameters": [
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "Refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CclOperationsReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/reports/ccl-pipeline/sync": {
       "post": {
         "tags": [
@@ -40985,6 +41040,388 @@
           "note": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclOperationsReportDto": {
+        "type": "object",
+        "properties": {
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CclOpsSummaryDto"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclOpsDayDto"
+            },
+            "nullable": true
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclOpsClientDto"
+            },
+            "nullable": true
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclOpsPersonDto"
+            },
+            "nullable": true
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclOpsCountDto"
+            },
+            "nullable": true
+          },
+          "unitsDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "exceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclOpsExceptionDto"
+            },
+            "nullable": true
+          },
+          "loadingChecks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclOpsLoadingDto"
+            },
+            "nullable": true
+          },
+          "boards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CclSalesBoardDto"
+            },
+            "nullable": true
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclOpsClientDto": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "nullable": true
+          },
+          "trips": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "drops": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kilos": {
+            "type": "number",
+            "format": "double"
+          },
+          "onTimePercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "lateDrops": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tempOkPercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "tempOutOfRange": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclOpsCountDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclOpsDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "trips": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "drops": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kilos": {
+            "type": "number",
+            "format": "double"
+          },
+          "onTimePercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclOpsExceptionDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "client": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "outlet": {
+            "type": "string",
+            "nullable": true
+          },
+          "cutoff": {
+            "type": "string",
+            "nullable": true
+          },
+          "arrival": {
+            "type": "string",
+            "nullable": true
+          },
+          "temp": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "range": {
+            "type": "string",
+            "nullable": true
+          },
+          "issue": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclOpsLoadingDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "client": {
+            "type": "string",
+            "nullable": true
+          },
+          "qtyOnDr": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "qtyLoaded": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "missing": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "kilosLoaded": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "kilosDelivered": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "weightLoss": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclOpsPersonDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "nullable": true
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "trips": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "drops": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "onTimePercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "tempOkPercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "allowance": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "pay": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CclOpsSummaryDto": {
+        "type": "object",
+        "properties": {
+          "trips": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "drops": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kilos": {
+            "type": "number",
+            "format": "double"
+          },
+          "onTimePercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "lateDrops": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tempOkPercent": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "tempOutOfRange": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tempChecked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tripsWithWeightLoss": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weightLossKilos": {
+            "type": "number",
+            "format": "double"
+          },
+          "missingQty": {
+            "type": "number",
+            "format": "double"
+          },
+          "avgDwellMinutes": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "avgTripHours": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "driverPay": {
+            "type": "number",
+            "format": "double"
+          },
+          "helperPay": {
+            "type": "number",
+            "format": "double"
           }
         },
         "additionalProperties": false

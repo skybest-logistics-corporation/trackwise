@@ -153,6 +153,20 @@ public class ReportController(IMediator mediator) : ControllerBase
     }
 
     /// <summary>
+    /// CCL Operations: trips, drops, tonnage per client, cut-off and temperature checks, loading checks
+    /// and crew pay, read live from the CCL booking, dispatch and delivery boards on Monday (never written to)
+    /// </summary>
+    [HttpGet("ccl-operations", Name = "GetCclOperationsReport")]
+    [ProducesResponseType(typeof(CclOperationsReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [Authorize(Policy = Permission.Stat.View)]
+    public async Task<IActionResult> GetCclOperationsReport([FromQuery] CclOperationsReportQuery request)
+    {
+        var result = await mediator.Send(request);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(ErrorResponse.FromResult(result));
+    }
+
+    /// <summary>
     /// Sync now: reads the company's CCL boards from Monday straight away instead of waiting for
     /// the next catch-up run
     /// </summary>
